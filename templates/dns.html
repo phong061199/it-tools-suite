@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-6 flex items-center gap-3">
+  <div class="w-10 h-10 rounded-xl bg-brandAccent/10 flex items-center justify-center border border-brandAccent/20">
+    <i data-lucide="globe" class="w-5 h-5 text-brandAccent"></i>
+  </div>
+  <h2 class="text-2xl font-bold text-white tracking-tight">DNS Lookup</h2>
+</div>
+
+<div class="w-full max-w-5xl space-y-6">
+  <!-- Search Box -->
+  <div class="glass-panel p-2 flex items-center gap-2 border border-white/10">
+    <div class="pl-3 flex items-center justify-center pointer-events-none">
+      <i data-lucide="search" class="w-5 h-5 text-gray-500"></i>
+    </div>
+    <input type="text" id="domainInput" placeholder="Enter domain (e.g. google.com)"
+      class="flex-1 bg-transparent border-none text-white focus:outline-none focus:ring-0 px-2 py-3 font-mono text-sm placeholder-gray-600"
+      autocomplete="off" spellcheck="false" />
+    <button id="lookupBtn"
+      class="bg-brandAccent hover:opacity-90 text-white font-semibold py-2.5 px-6 rounded-lg transition-opacity flex items-center gap-2 text-sm shadow-[0_0_15px_rgba(34,197,94,0.3)]">
+      <i data-lucide="zap" class="w-4 h-4"></i> Resolve
+    </button>
+  </div>
+
+  <!-- Loading State -->
+  <div id="loading" class="hidden flex flex-col items-center justify-center py-12">
+    <div class="w-8 h-8 border-2 border-brandAccent/30 border-t-brandAccent rounded-full animate-spin"></div>
+    <p class="text-gray-400 text-sm mt-4 animate-pulse">Querying global DNS servers...</p>
+  </div>
+
+  <!-- Error State -->
+  <div id="errorState" class="hidden glass-panel p-6 border-red-500/20 bg-red-500/5">
+    <div class="flex items-center gap-3 text-red-400">
+      <i data-lucide="alert-circle" class="w-5 h-5"></i>
+      <span id="errorMessage" class="font-semibold text-sm">Failed to resolve domain</span>
+    </div>
+  </div>
+
+  <!-- Results Area -->
+  <div id="resultsArea" class="hidden flex-col gap-6"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const domainInput = document.getElementById("domainInput");
+    const lookupBtn = document.getElementById("lookupBtn");
+    const loading = document.getElementById("loading");
+    const errorState = document.getElementById("errorState");
+    const errorMessage = document.getElementById("errorMessage");
+    const resultsArea = document.getElementById("resultsArea");
+
+    const recordColors = {
+      'A': 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+      'AAAA': 'bg-purple-500/10 text-purple-400 border-purple-500/20',
+      'MX': 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+      'TXT': 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+      'NS': 'bg-pink-500/10 text-pink-400 border-pink-500/20',
+      'CNAME': 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'
+    };
+
+    const performLookup = async () => {
+      let domain = domainInput.value.trim();
+      if (domain.startsWith("http://")) domain = domain.replace("http://", "");
+      if (domain.startsWith("https://")) domain = domain.replace("https://", "");
+      domain = domain.split('/')[0];
+      domainInput.value = domain;
+
+      if (!domain) return;
+
+      resultsArea.innerHTML = "";
+      resultsArea.classList.add("hidden");
+      errorState.classList.add("hidden");
+      loading.classList.remove("hidden");
+      lookupBtn.disabled = true;
+      lookupBtn.classList.add("opacity-50", "cursor-not-allowed");
+
+      try {
+        const res = await fetch(`/api/dns?domain=${encodeURIComponent(domain)}`);
+        const data = await res.json();
+
+        if (res.ok) {
+          renderResults(data);
+        } else {
+          showError(data.error || "Failed to lookup domain");
+        }
+      } catch (err) {
+        showError("Network error occurred");
+      } finally {
+        loading.classList.add("hidden");
+        lookupBtn.disabled = false;
+        lookupBtn.classList.remove("opacity-50", "cursor-not-allowed");
+      }
+    };
+
+    const showError = (msg) => {
+      errorMessage.textContent = msg;
+      errorState.classList.remove("hidden");
+    };
+
+    const renderResults = (data) => {
+      let foundAny = false;
+      const types = ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT'];
+
+      types.forEach(type => {
+        const records = data[type];
+        if (records && records.length > 0) {
+          foundAny = true;
+
+          const card = document.createElement('div');
+          card.className = "glass-panel overflow-hidden flex flex-col";
+
+          const header = document.createElement('div');
+          header.className = "bg-[#1E293B]/50 border-b border-white/10 px-5 py-3 flex items-center justify-between";
+          const badgeStyle = recordColors[type] || 'bg-gray-500/10 text-gray-400 border-gray-500/20';
+
+          header.innerHTML = `
+            <div class="flex items-center gap-3">
+              <span class="px-2.5 py-1 text-[11px] font-bold rounded-md border ${badgeStyle}">${type}</span>
+              <span class="text-sm font-medium text-gray-400">${records.length} Record${records.length > 1 ? 's' : ''}</span>
+            </div>
+            <button class="copy-sec text-gray-500 hover:text-white transition-colors p-1" title="Copy all ${type}">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+            </button>
+          `;
+
+          const list = document.createElement('div');
+          list.className = "p-2 flex flex-col gap-1";
+
+          records.forEach(r => {
+            const row = document.createElement('div');
+            row.className = "px-4 py-3 rounded-lg hover:bg-white/[0.02] flex items-center justify-between group transition-colors";
+            const textSpan = document.createElement('span');
+            textSpan.className = "font-mono text-sm text-white break-all mr-4";
+            textSpan.textContent = r;
+            const copyBtn = document.createElement('button');
+            copyBtn.className = "copy-item text-gray-500 group-hover:text-gray-300 transition-colors hidden sm:block";
+            copyBtn.innerHTML = '<i data-lucide="copy" class="w-3.5 h-3.5"></i>';
+            copyBtn.addEventListener('click', () => {
+              navigator.clipboard.writeText(r);
+            });
+            row.appendChild(textSpan);
+            row.appendChild(copyBtn);
+            list.appendChild(row);
+          });
+
+          header.querySelector('.copy-sec').addEventListener('click', () => {
+            navigator.clipboard.writeText(records.join('\n'));
+          });
+
+          card.appendChild(header);
+          card.appendChild(list);
+          resultsArea.appendChild(card);
+        }
+      });
+
+      if (foundAny) {
+        resultsArea.classList.remove("hidden");
+        resultsArea.classList.add("flex");
+        if (window.lucide) window.lucide.createIcons();
+      } else {
+        showError("No DNS records found for this domain.");
+      }
+    };
+
+    lookupBtn.addEventListener("click", performLookup);
+    domainInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") performLookup();
+    });
+  });
+</script>
+{% endblock %}

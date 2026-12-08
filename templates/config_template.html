@@ -1,0 +1,739 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-6 flex items-center gap-3">
+  <div class="w-10 h-10 rounded-xl bg-[#1E293B] flex items-center justify-center border border-white/10">
+    <i data-lucide="terminal-square" class="w-5 h-5 text-brandAccent"></i>
+  </div>
+  <h2 class="text-2xl font-bold text-white tracking-tight">Switch Config Generator</h2>
+</div>
+
+<!-- Tabs -->
+<div class="flex gap-4 mb-6 border-b border-white/10 pb-2">
+  <button id="tabGenerator"
+    class="text-sm font-semibold tracking-wide px-2 py-1 border-b-2 border-brandAccent text-brandAccent transition-colors">
+    Switch Config Generator
+  </button>
+  <button id="tabTranslator"
+    class="text-sm font-semibold tracking-wide px-2 py-1 border-b-2 border-transparent text-gray-400 hover:text-white transition-colors">
+    Reverse Translator
+  </button>
+</div>
+
+<!-- Generator Pane -->
+<div id="paneGenerator" class="block">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full max-w-6xl">
+    <!-- Form Side -->
+    <div class="lg:col-span-5 h-fit">
+      <div class="glass-panel p-6">
+        <div class="relative">
+          <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Select Template</label>
+          <select id="templateType"
+            class="glass-input block w-full rounded-xl px-4 py-3 text-white bg-[#161a23] border-white/10 ring-0 outline-none focus:border-brandAccent/50 transition-colors cursor-pointer appearance-none">
+            <optgroup label="Cisco IOS Interfaces">
+              <option value="access_port" class="bg-[#1E293B] text-white">Access Port</option>
+              <option value="trunk_port" class="bg-[#1E293B] text-white">Trunk Port</option>
+              <option value="svi" class="bg-[#1E293B] text-white">Interface VLAN (SVI)</option>
+            </optgroup>
+            <optgroup label="Routing Protocols">
+              <option value="static_routes" class="bg-[#1E293B] text-white">Static Routing</option>
+              <option value="ospf_basic" class="bg-[#1E293B] text-white">Basic OSPF</option>
+              <option value="bgp_neighbor" class="bg-[#1E293B] text-white">BGP Neighbor</option>
+            </optgroup>
+            <optgroup label="Security & Features">
+              <option value="port_security" class="bg-[#1E293B] text-white">Port-Security</option>
+            </optgroup>
+            <optgroup label="H3C (Comware) Interfaces">
+              <option value="h3c_access" class="bg-[#1E293B] text-white">H3C Access Port</option>
+              <option value="h3c_trunk" class="bg-[#1E293B] text-white">H3C Trunk Port</option>
+              <option value="h3c_svi" class="bg-[#1E293B] text-white">H3C VLAN Interface</option>
+            </optgroup>
+            <optgroup label="H3C L3 & Routing">
+              <option value="h3c_static_routes" class="bg-[#1E293B] text-white">H3C Static Routing</option>
+              <option value="h3c_ospf_basic" class="bg-[#1E293B] text-white">H3C Basic OSPF</option>
+              <option value="h3c_bgp_neighbor" class="bg-[#1E293B] text-white">H3C BGP Neighbor</option>
+            </optgroup>
+            <optgroup label="Aruba Provisioning">
+              <option value="aruba_access" class="bg-[#1E293B] text-white">Aruba Access Port</option>
+              <option value="aruba_trunk" class="bg-[#1E293B] text-white">Aruba Trunk Port</option>
+              <option value="aruba_svi" class="bg-[#1E293B] text-white">Aruba VLAN Interface</option>
+              <option value="aruba_static_routes" class="bg-[#1E293B] text-white">Aruba Static Routing</option>
+            </optgroup>
+          </select>
+          <div class="pointer-events-none absolute bottom-0 right-0 flex items-center px-4 py-3 text-gray-400">
+            <i data-lucide="chevron-down" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="my-6 border-t border-white/10"></div>
+        <div id="dynamicForm" class="space-y-4"></div>
+      </div>
+    </div>
+
+    <!-- Preview Side -->
+    <div class="lg:col-span-7 h-full">
+      <div class="glass-panel p-0 flex flex-col overflow-hidden h-full min-h-[450px]">
+        <div class="bg-[#161a23] px-4 py-3 border-b border-white/10 flex justify-between items-center shrink-0">
+          <div class="flex items-center gap-2">
+            <i data-lucide="terminal" class="w-4 h-4 text-gray-400"></i>
+            <span class="text-sm font-medium text-gray-400">Generated Configuration</span>
+          </div>
+          <button id="copyBtn"
+            class="flex items-center gap-2 text-xs font-semibold text-brandAccent hover:text-white transition-colors bg-brandAccent/10 hover:bg-brandAccent/20 px-3 py-1.5 rounded-md border border-brandAccent/20">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> <span id="copyTxt">Copy to Clipboard</span>
+          </button>
+        </div>
+        <div class="p-5 flex-1 overflow-auto bg-[#000000] relative">
+          <pre><code id="configPreview" class="font-mono text-[13px] text-green-400 leading-relaxed"></code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Translator Pane -->
+<div id="paneTranslator" class="hidden">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full max-w-6xl">
+    <!-- Input Side -->
+    <div class="lg:col-span-6 h-full flex flex-col">
+      <div class="glass-panel p-0 flex flex-col flex-1 overflow-hidden min-h-[450px]">
+        <div class="bg-[#1E293B] px-4 py-3 border-b border-white/10 flex justify-between items-center shrink-0">
+          <div class="flex items-center gap-2">
+            <i data-lucide="braces" class="w-4 h-4 text-brandAccent"></i>
+            <span class="text-sm font-medium text-white">Raw Cisco Config Input</span>
+          </div>
+          <span class="text-[11px] text-gray-400">Paste snippet here</span>
+        </div>
+        <textarea id="rawConfigInput"
+          class="flex-1 w-full bg-[#000000] text-green-400 font-mono text-[13px] leading-relaxed p-4 ring-0 outline-none border-0 resize-none placeholder:text-[#333]"
+          placeholder="e.g.&#10;interface GigabitEthernet1/0/1&#10; description Uplink to Core&#10; switchport mode trunk&#10; switchport trunk allowed vlan 10,20,30&#10;!"></textarea>
+      </div>
+    </div>
+
+    <!-- Output Side -->
+    <div class="lg:col-span-6 h-full flex flex-col">
+      <div class="glass-panel p-6 flex flex-col flex-1 overflow-y-auto">
+        <div class="flex items-center justify-between mb-6">
+          <h3 class="text-lg font-bold text-white tracking-tight">Parsed Parameters</h3>
+          <button id="translateBtn"
+            class="flex items-center justify-center gap-2 bg-brandAccent hover:brightness-110 text-white font-semibold text-sm px-4 py-2 rounded-lg transition-all shadow-[0_0_15px_rgba(34,197,94,0.3)]">
+            <i data-lucide="arrow-right-left" class="w-4 h-4"></i> Translate
+          </button>
+        </div>
+        <div id="translatorResults" class="space-y-4">
+          <div class="flex items-center justify-center h-48 border border-dashed border-white/10 rounded-xl">
+            <span class="text-gray-500 text-sm">Paste full configuration and click Translate</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const templateType = document.getElementById('templateType');
+    const dynamicForm = document.getElementById('dynamicForm');
+    const configPreview = document.getElementById('configPreview');
+    const copyBtn = document.getElementById('copyBtn');
+    const copyTxt = document.getElementById('copyTxt');
+
+    const templates = {
+      'access_port': {
+        fields: [
+          { id: 'iface', label: 'Interface Name', type: 'text', placeholder: 'e.g. GigabitEthernet1/0/1', default: 'GigabitEthernet1/0/1' },
+          { id: 'vlan', label: 'Access VLAN ID', type: 'number', placeholder: 'e.g. 10', default: '10' },
+          { id: 'voice_vlan', label: 'Voice VLAN ID (Optional)', type: 'number', placeholder: 'e.g. 20', default: '' },
+          { id: 'desc', label: 'Description', type: 'text', placeholder: 'e.g. PC User', default: 'PC Connection' },
+          { id: 'portfast', label: 'Enable Portfast', type: 'checkbox', default: true }
+        ],
+        generate: (data) => {
+          let cfg = `interface ${data.iface}\n`;
+          cfg += ` description ${data.desc}\n`;
+          cfg += ` switchport mode access\n`;
+          cfg += ` switchport access vlan ${data.vlan}\n`;
+          if (data.voice_vlan) cfg += ` switchport voice vlan ${data.voice_vlan}\n`;
+          if (data.portfast) cfg += ` spanning-tree portfast\n`;
+          cfg += ` no shutdown\n`;
+          return cfg;
+        }
+      },
+      'trunk_port': {
+        fields: [
+          { id: 'iface', label: 'Interface Name', type: 'text', placeholder: 'e.g. TenGigabitEthernet1/0/1', default: 'TenGigabitEthernet1/0/1' },
+          { id: 'desc', label: 'Description', type: 'text', placeholder: 'e.g. Trunk to Core', default: 'Trunk Uplink' },
+          { id: 'native_vlan', label: 'Native VLAN (Optional)', type: 'number', placeholder: 'e.g. 99', default: '1' },
+          { id: 'allowed_vlans', label: 'Allowed VLANs', type: 'text', placeholder: 'e.g. 10,20,30-40', default: 'all' },
+          { id: 'channel_group', label: 'Port-Channel Group (Optional)', type: 'number', placeholder: 'e.g. 1', default: '' }
+        ],
+        generate: (data) => {
+          let cfg = `interface ${data.iface}\n`;
+          cfg += ` description ${data.desc}\n`;
+          cfg += ` switchport trunk encapsulation dot1q\n`;
+          cfg += ` switchport mode trunk\n`;
+          if (data.native_vlan && data.native_vlan !== '1') cfg += ` switchport trunk native vlan ${data.native_vlan}\n`;
+          if (data.allowed_vlans && data.allowed_vlans.toLowerCase() !== 'all') cfg += ` switchport trunk allowed vlan ${data.allowed_vlans}\n`;
+          if (data.channel_group) cfg += ` channel-group ${data.channel_group} mode active\n`;
+          cfg += ` no shutdown\n`;
+          return cfg;
+        }
+      },
+      'svi': {
+        fields: [
+          { id: 'vlan', label: 'VLAN ID', type: 'number', placeholder: 'e.g. 10', default: '10' },
+          { id: 'desc', label: 'Description', type: 'text', placeholder: 'e.g. User Network', default: 'User Network' },
+          { id: 'ip', label: 'IP Address', type: 'text', placeholder: 'e.g. 192.168.10.1', default: '192.168.10.1' },
+          { id: 'mask', label: 'Subnet Mask', type: 'text', placeholder: 'e.g. 255.255.255.0', default: '255.255.255.0' },
+          { id: 'helper', label: 'IP Helper Address (Optional)', type: 'text', placeholder: 'e.g. 10.0.0.5', default: '' }
+        ],
+        generate: (data) => {
+          let cfg = `interface Vlan${data.vlan}\n`;
+          cfg += ` description ${data.desc}\n`;
+          cfg += ` ip address ${data.ip} ${data.mask}\n`;
+          if (data.helper) cfg += ` ip helper-address ${data.helper}\n`;
+          cfg += ` no shutdown\n`;
+          return cfg;
+        }
+      },
+      'static_routes': {
+        fields: [
+          { id: 'dest', label: 'Destination Network', type: 'text', placeholder: 'e.g. 10.0.0.0', default: '0.0.0.0' },
+          { id: 'mask', label: 'Subnet Mask', type: 'text', placeholder: 'e.g. 255.0.0.0', default: '0.0.0.0' },
+          { id: 'nexthop', label: 'Next-Hop IP or Exit Interface', type: 'text', placeholder: 'e.g. 192.168.1.1', default: '192.168.1.1' },
+          { id: 'ad', label: 'Administrative Distance (Optional)', type: 'number', placeholder: 'e.g. 200', default: '' },
+          { id: 'name', label: 'Route Name (Optional)', type: 'text', placeholder: 'e.g. Internet_Route', default: '' }
+        ],
+        generate: (data) => {
+          let cfg = `ip route ${data.dest} ${data.mask} ${data.nexthop}`;
+          if (data.ad) cfg += ` ${data.ad}`;
+          if (data.name) cfg += ` name ${data.name}`;
+          cfg += `\n`;
+          return cfg;
+        }
+      },
+      'ospf_basic': {
+        fields: [
+          { id: 'pid', label: 'OSPF Process ID', type: 'number', placeholder: 'e.g. 1', default: '1' },
+          { id: 'rid', label: 'Router ID (Optional)', type: 'text', placeholder: 'e.g. 1.1.1.1', default: '' },
+          { id: 'network1', label: 'Network Statement 1', type: 'text', placeholder: 'e.g. 10.0.0.0 0.0.0.255 area 0', default: '10.0.0.0 0.0.0.255 area 0' },
+          { id: 'network2', label: 'Network Statement 2 (Optional)', type: 'text', placeholder: 'e.g. 192.168.1.0 0.0.0.255 area 0', default: '' },
+          { id: 'default', label: 'Inject Default Route', type: 'checkbox', default: false }
+        ],
+        generate: (data) => {
+          let cfg = `router ospf ${data.pid}\n`;
+          if (data.rid) cfg += ` router-id ${data.rid}\n`;
+          if (data.network1) cfg += ` network ${data.network1}\n`;
+          if (data.network2) cfg += ` network ${data.network2}\n`;
+          if (data.default) cfg += ` default-information originate\n`;
+          return cfg;
+        }
+      },
+      'port_security': {
+        fields: [
+          { id: 'iface', label: 'Interface Name', type: 'text', placeholder: 'e.g. FastEthernet0/1', default: 'FastEthernet0/1' },
+          { id: 'max', label: 'Maximum MAC Addresses', type: 'number', placeholder: 'e.g. 2', default: '2' },
+          { id: 'violation', label: 'Violation Mode', type: 'text', placeholder: 'protect / restrict / shutdown', default: 'restrict' },
+          { id: 'sticky', label: 'Enable Sticky MAC', type: 'checkbox', default: true },
+          { id: 'recovery', label: 'Err-disable Recovery (Global)', type: 'checkbox', default: false }
+        ],
+        generate: (data) => {
+          let cfg = `interface ${data.iface}\n`;
+          cfg += ` switchport port-security\n`;
+          cfg += ` switchport port-security maximum ${data.max}\n`;
+          cfg += ` switchport port-security violation ${data.violation}\n`;
+          if (data.sticky) cfg += ` switchport port-security mac-address sticky\n`;
+          cfg += `!\n`;
+          if (data.recovery && data.violation === 'shutdown') {
+            cfg += `errdisable recovery cause psecure-violation\n`;
+            cfg += `errdisable recovery interval 300\n`;
+          }
+          return cfg;
+        }
+      },
+      'bgp_neighbor': {
+        fields: [
+          { id: 'asn', label: 'Local ASN', type: 'number', placeholder: 'e.g. 65000', default: '65000' },
+          { id: 'neighbor_ip', label: 'Neighbor IP', type: 'text', placeholder: 'e.g. 10.0.0.2', default: '10.0.0.2' },
+          { id: 'remote_asn', label: 'Remote ASN', type: 'number', placeholder: 'e.g. 65001', default: '65001' },
+          { id: 'desc', label: 'Neighbor Description', type: 'text', placeholder: 'e.g. ISP Uplink', default: 'ISP Link' },
+          { id: 'password', label: 'Authentication Password (Optional)', type: 'text', placeholder: 'e.g. secret123', default: '' }
+        ],
+        generate: (data) => {
+          let cfg = `router bgp ${data.asn}\n`;
+          cfg += ` neighbor ${data.neighbor_ip} remote-as ${data.remote_asn}\n`;
+          cfg += ` neighbor ${data.neighbor_ip} description ${data.desc}\n`;
+          if (data.password) cfg += ` neighbor ${data.neighbor_ip} password ${data.password}\n`;
+          cfg += ` address-family ipv4\n`;
+          cfg += ` neighbor ${data.neighbor_ip} activate\n`;
+          cfg += ` exit-address-family\n`;
+          return cfg;
+        }
+      },
+      'h3c_access': {
+        fields: [
+          { id: 'iface', label: 'Interface Name', type: 'text', placeholder: 'e.g. GigabitEthernet1/0/1', default: 'GigabitEthernet1/0/1' },
+          { id: 'vlan', label: 'Access VLAN ID', type: 'number', placeholder: 'e.g. 10', default: '10' },
+          { id: 'desc', label: 'Description', type: 'text', placeholder: 'e.g. PC User', default: 'PC Connection' },
+          { id: 'edged', label: 'Enable STP Edged-Port (Portfast)', type: 'checkbox', default: true }
+        ],
+        generate: (data) => {
+          let cfg = `interface ${data.iface}\n`;
+          cfg += ` description ${data.desc}\n`;
+          cfg += ` port link-type access\n`;
+          cfg += ` port access vlan ${data.vlan}\n`;
+          if (data.edged) cfg += ` stp edged-port\n`;
+          cfg += ` undo shutdown\n`;
+          return cfg;
+        }
+      },
+      'h3c_trunk': {
+        fields: [
+          { id: 'iface', label: 'Interface Name', type: 'text', placeholder: 'e.g. Ten-GigabitEthernet1/0/1', default: 'Ten-GigabitEthernet1/0/1' },
+          { id: 'desc', label: 'Description', type: 'text', placeholder: 'e.g. Trunk to Core', default: 'Trunk Uplink' },
+          { id: 'pvid', label: 'PVID (Native VLAN)', type: 'number', placeholder: 'e.g. 99', default: '1' },
+          { id: 'allowed_vlans', label: 'Permitted VLANs', type: 'text', placeholder: 'e.g. 10,20,30', default: 'all' },
+          { id: 'bagg', label: 'Bridge-Aggregation Group (Optional)', type: 'number', placeholder: 'e.g. 1', default: '' }
+        ],
+        generate: (data) => {
+          let cfg = `interface ${data.iface}\n`;
+          cfg += ` description ${data.desc}\n`;
+          cfg += ` port link-type trunk\n`;
+          if (data.pvid && data.pvid !== '1') cfg += ` port trunk pvid vlan ${data.pvid}\n`;
+          if (data.allowed_vlans && data.allowed_vlans.toLowerCase() !== 'all') {
+            cfg += ` port trunk permit vlan ${data.allowed_vlans}\n`;
+          } else {
+            cfg += ` port trunk permit vlan all\n`;
+          }
+          if (data.bagg) cfg += ` port link-aggregation group ${data.bagg}\n`;
+          cfg += ` undo shutdown\n`;
+          return cfg;
+        }
+      },
+      'h3c_svi': {
+        fields: [
+          { id: 'vlan', label: 'VLAN ID', type: 'number', placeholder: 'e.g. 10', default: '10' },
+          { id: 'desc', label: 'Description', type: 'text', placeholder: 'e.g. User Network', default: 'User Network' },
+          { id: 'ip', label: 'IP Address', type: 'text', placeholder: 'e.g. 192.168.10.1', default: '192.168.10.1' },
+          { id: 'mask', label: 'Subnet Mask', type: 'text', placeholder: 'e.g. 255.255.255.0', default: '255.255.255.0' }
+        ],
+        generate: (data) => {
+          let cfg = `interface Vlan-interface${data.vlan}\n`;
+          cfg += ` description ${data.desc}\n`;
+          cfg += ` ip address ${data.ip} ${data.mask}\n`;
+          cfg += ` undo shutdown\n`;
+          return cfg;
+        }
+      },
+      'h3c_static_routes': {
+        fields: [
+          { id: 'dest', label: 'Destination Network', type: 'text', placeholder: 'e.g. 10.0.0.0', default: '0.0.0.0' },
+          { id: 'mask', label: 'Subnet Mask', type: 'text', placeholder: 'e.g. 255.0.0.0', default: '0.0.0.0' },
+          { id: 'nexthop', label: 'Next-Hop IP or Exit Interface', type: 'text', placeholder: 'e.g. 192.168.1.1', default: '192.168.1.1' },
+          { id: 'preference', label: 'Preference (Optional)', type: 'number', placeholder: 'e.g. 60', default: '' },
+          { id: 'desc', label: 'Description (Optional)', type: 'text', placeholder: 'e.g. Internet_Route', default: '' }
+        ],
+        generate: (data) => {
+          let cfg = `ip route-static ${data.dest} ${data.mask} ${data.nexthop}`;
+          if (data.preference) cfg += ` preference ${data.preference}`;
+          if (data.desc) cfg += ` description ${data.desc}`;
+          cfg += `\n`;
+          return cfg;
+        }
+      },
+      'h3c_ospf_basic': {
+        fields: [
+          { id: 'pid', label: 'OSPF Process ID', type: 'number', placeholder: 'e.g. 1', default: '1' },
+          { id: 'rid', label: 'Router ID (Optional)', type: 'text', placeholder: 'e.g. 1.1.1.1', default: '' },
+          { id: 'area', label: 'OSPF Area', type: 'number', placeholder: 'e.g. 0', default: '0' },
+          { id: 'network1', label: 'Network Statement 1', type: 'text', placeholder: 'e.g. 10.0.0.0 0.0.0.255', default: '10.0.0.0 0.0.0.255' },
+          { id: 'default', label: 'Inject Default Route', type: 'checkbox', default: false }
+        ],
+        generate: (data) => {
+          let cfg = `ospf ${data.pid}`;
+          if (data.rid) cfg += ` router-id ${data.rid}`;
+          cfg += `\n area ${data.area}\n`;
+          if (data.network1) cfg += `  network ${data.network1}\n`;
+          cfg += ` quit\n`;
+          if (data.default) cfg += ` default-route-advertise always\n`;
+          return cfg;
+        }
+      },
+      'h3c_bgp_neighbor': {
+        fields: [
+          { id: 'asn', label: 'Local ASN', type: 'number', placeholder: 'e.g. 65000', default: '65000' },
+          { id: 'neighbor_ip', label: 'Neighbor IP', type: 'text', placeholder: 'e.g. 10.0.0.2', default: '10.0.0.2' },
+          { id: 'remote_asn', label: 'Remote ASN', type: 'number', placeholder: 'e.g. 65001', default: '65001' },
+          { id: 'desc', label: 'Neighbor Description', type: 'text', placeholder: 'e.g. ISP Uplink', default: 'ISP Link' },
+          { id: 'password', label: 'Authentication Password (Optional)', type: 'text', placeholder: 'e.g. secret123', default: '' }
+        ],
+        generate: (data) => {
+          let cfg = `bgp ${data.asn}\n`;
+          cfg += ` peer ${data.neighbor_ip} as-number ${data.remote_asn}\n`;
+          cfg += ` peer ${data.neighbor_ip} description ${data.desc}\n`;
+          if (data.password) cfg += ` peer ${data.neighbor_ip} password simple ${data.password}\n`;
+          cfg += ` address-family ipv4 unicast\n  peer ${data.neighbor_ip} enable\n quit\n`;
+          return cfg;
+        }
+      },
+      'aruba_access': {
+        fields: [
+          { id: 'iface', label: 'Interface Name', type: 'text', placeholder: 'e.g. 1/1/1', default: '1/1/1' },
+          { id: 'vlan', label: 'Access VLAN ID', type: 'number', placeholder: 'e.g. 10', default: '10' },
+          { id: 'desc', label: 'Description', type: 'text', placeholder: 'e.g. PC User', default: 'PC Connection' },
+          { id: 'poe', label: 'Enable PoE', type: 'checkbox', default: true }
+        ],
+        generate: (data) => {
+          let cfg = `interface ${data.iface}\n`;
+          cfg += ` description ${data.desc}\n`;
+          cfg += ` no shutdown\n`;
+          cfg += ` vlan access ${data.vlan}\n`;
+          if (!data.poe) cfg += ` power-over-ethernet disable\n`;
+          return cfg;
+        }
+      },
+      'aruba_trunk': {
+        fields: [
+          { id: 'iface', label: 'Interface Name', type: 'text', placeholder: 'e.g. 1/1/24', default: '1/1/24' },
+          { id: 'desc', label: 'Description', type: 'text', placeholder: 'e.g. Trunk to Core', default: 'Trunk Uplink' },
+          { id: 'native_vlan', label: 'Native VLAN', type: 'number', placeholder: 'e.g. 1', default: '1' },
+          { id: 'allowed_vlans', label: 'Allowed VLANs', type: 'text', placeholder: 'e.g. 10,20,30-40', default: 'all' },
+          { id: 'lag', label: 'LAG Group (Optional)', type: 'number', placeholder: 'e.g. 1', default: '' }
+        ],
+        generate: (data) => {
+          let cfg = `interface ${data.iface}\n`;
+          cfg += ` description ${data.desc}\n`;
+          cfg += ` no shutdown\n`;
+          if (data.lag) {
+            cfg += ` lag ${data.lag}\n`;
+          } else {
+            cfg += ` vlan trunk native ${data.native_vlan}\n`;
+            if (data.allowed_vlans && data.allowed_vlans.toLowerCase() !== 'all') {
+              cfg += ` vlan trunk allowed ${data.allowed_vlans}\n`;
+            } else {
+              cfg += ` vlan trunk allowed all\n`;
+            }
+          }
+          return cfg;
+        }
+      },
+      'aruba_svi': {
+        fields: [
+          { id: 'vlan', label: 'VLAN ID', type: 'number', placeholder: 'e.g. 10', default: '10' },
+          { id: 'desc', label: 'Description', type: 'text', placeholder: 'e.g. User Network', default: 'User Network' },
+          { id: 'ip', label: 'IP Address / Mask', type: 'text', placeholder: 'e.g. 192.168.10.1/24', default: '192.168.10.1/24' },
+          { id: 'helper', label: 'IP Helper Address (Optional)', type: 'text', placeholder: 'e.g. 10.0.0.5', default: '' }
+        ],
+        generate: (data) => {
+          let cfg = `interface vlan ${data.vlan}\n`;
+          cfg += ` description ${data.desc}\n`;
+          cfg += ` ip address ${data.ip}\n`;
+          if (data.helper) cfg += ` ip helper-address ${data.helper}\n`;
+          return cfg;
+        }
+      },
+      'aruba_static_routes': {
+        fields: [
+          { id: 'dest', label: 'Destination Network / Mask', type: 'text', placeholder: 'e.g. 0.0.0.0/0', default: '0.0.0.0/0' },
+          { id: 'nexthop', label: 'Next-Hop IP', type: 'text', placeholder: 'e.g. 192.168.1.1', default: '192.168.1.1' },
+          { id: 'metric', label: 'Metric/Distance (Optional)', type: 'number', placeholder: 'e.g. 200', default: '' }
+        ],
+        generate: (data) => {
+          let cfg = `ip route ${data.dest} ${data.nexthop}`;
+          if (data.metric) cfg += ` ${data.metric}`;
+          cfg += `\n`;
+          return cfg;
+        }
+      }
+    };
+
+    function renderForm(type) {
+      const template = templates[type];
+      dynamicForm.innerHTML = '';
+      template.fields.forEach(field => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex flex-col gap-1.5';
+        const label = document.createElement('label');
+        label.className = 'text-[13px] font-medium text-gray-400 ml-1';
+        label.innerText = field.label;
+        wrapper.appendChild(label);
+        if (field.type === 'checkbox') {
+          wrapper.className = 'flex flex-row items-center gap-3 mt-2';
+          const labelSpan = document.createElement('span');
+          labelSpan.className = 'text-[13px] font-medium text-gray-400 cursor-pointer';
+          labelSpan.innerText = field.label;
+          const relDiv = document.createElement('div');
+          relDiv.className = 'relative flex items-center cursor-pointer';
+          const input = document.createElement('input');
+          input.type = 'checkbox';
+          input.id = `f_${field.id}`;
+          input.checked = field.default;
+          input.className = 'peer sr-only';
+          input.dataset.key = field.id;
+          const uiSquare = document.createElement('div');
+          uiSquare.className = 'w-5 h-5 rounded border border-white/10 bg-[#161a23] peer-checked:bg-brandAccent peer-checked:border-brandAccent transition-colors flex items-center justify-center';
+          uiSquare.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-white opacity-0 peer-checked:opacity-100"></i>`;
+          relDiv.appendChild(input);
+          relDiv.appendChild(uiSquare);
+          labelSpan.onclick = () => { input.click(); };
+          wrapper.innerHTML = '';
+          wrapper.appendChild(relDiv);
+          wrapper.appendChild(labelSpan);
+        } else {
+          const input = document.createElement('input');
+          input.type = field.type;
+          input.id = `f_${field.id}`;
+          input.placeholder = field.placeholder;
+          input.value = field.default;
+          input.dataset.key = field.id;
+          input.className = 'glass-input w-full rounded-xl px-4 py-2.5 text-white bg-[#161a23] border-white/10 ring-0 outline-none focus:border-brandAccent/50 transition-colors placeholder:text-white/20 text-[14px] font-mono';
+          wrapper.appendChild(input);
+        }
+        dynamicForm.appendChild(wrapper);
+      });
+      if (window.lucide) lucide.createIcons();
+      updatePreview();
+    }
+
+    function updatePreview() {
+      const type = templateType.value;
+      const template = templates[type];
+      const data = {};
+      template.fields.forEach(field => {
+        const el = document.getElementById(`f_${field.id}`);
+        data[field.id] = field.type === 'checkbox' ? el.checked : (el.value || '');
+      });
+      configPreview.textContent = "! \n! Generated Script \n!\n" + template.generate(data);
+    }
+
+    templateType.addEventListener('change', () => renderForm(templateType.value));
+    dynamicForm.addEventListener('input', () => updatePreview());
+    dynamicForm.addEventListener('change', () => updatePreview());
+
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(configPreview.textContent).then(() => {
+        const originalText = copyTxt.innerText;
+        copyTxt.innerText = 'Copied!';
+        copyBtn.classList.replace('text-brandAccent', 'text-white');
+        copyBtn.classList.replace('bg-brandAccent/10', 'bg-brandAccent');
+        setTimeout(() => {
+          copyTxt.innerText = originalText;
+          copyBtn.classList.replace('text-white', 'text-brandAccent');
+          copyBtn.classList.replace('bg-brandAccent', 'bg-brandAccent/10');
+        }, 2000);
+      });
+    });
+
+    const tabGen = document.getElementById('tabGenerator');
+    const tabTrans = document.getElementById('tabTranslator');
+    const paneGen = document.getElementById('paneGenerator');
+    const paneTrans = document.getElementById('paneTranslator');
+
+    tabGen.addEventListener('click', () => {
+      paneGen.classList.replace('hidden', 'block');
+      paneTrans.classList.replace('block', 'hidden');
+      tabGen.className = "text-sm font-semibold tracking-wide px-2 py-1 border-b-2 border-brandAccent text-brandAccent transition-colors";
+      tabTrans.className = "text-sm font-semibold tracking-wide px-2 py-1 border-b-2 border-transparent text-gray-400 hover:text-white transition-colors";
+    });
+    tabTrans.addEventListener('click', () => {
+      paneTrans.classList.replace('hidden', 'block');
+      paneGen.classList.replace('block', 'hidden');
+      tabTrans.className = "text-sm font-semibold tracking-wide px-2 py-1 border-b-2 border-brandAccent text-brandAccent transition-colors";
+      tabGen.className = "text-sm font-semibold tracking-wide px-2 py-1 border-b-2 border-transparent text-gray-400 hover:text-white transition-colors";
+    });
+
+    const rawInput = document.getElementById('rawConfigInput');
+    const translateBtn = document.getElementById('translateBtn');
+    const resultsDiv = document.getElementById('translatorResults');
+
+    translateBtn.addEventListener('click', () => {
+      const text = rawInput.value;
+      let itemsFound = 0;
+      let parsed = { globals: {}, vlans: [], dhcp: [], interfaces: [], routing: [] };
+      const lines = text.split('\n');
+      let currentBlock = null;
+      let currentBlockType = null;
+      let blockLines = [];
+
+      const flushBlock = () => {
+        if (!currentBlockType) return;
+        const blockText = blockLines.join('\n');
+        if (currentBlockType === 'interface') {
+          let ifaceObj = { 'Status': 'Enabled' };
+          let ifaceName = currentBlock.trim();
+          let descMatch = blockText.match(/description\s+([^\n]+)/);
+          if (descMatch) ifaceObj['Description'] = descMatch[1].trim();
+          if (blockText.includes('shutdown') && !blockText.includes('no shutdown') && !blockText.includes('undo shutdown')) {
+            ifaceObj['Status'] = 'Shutdown (Admin Down)';
+          }
+          if (blockText.includes('switchport mode trunk') || blockText.includes('port link-type trunk')) {
+            ifaceObj['Mode'] = '802.1Q Trunk';
+            let allowedMatch = blockText.match(/switchport trunk allowed vlan\s+([^\n]+)/) || blockText.match(/port trunk permit vlan\s+([^\n]+)/);
+            if (allowedMatch) ifaceObj['Allowed VLANs'] = allowedMatch[1].trim();
+            let nativeMatch = blockText.match(/switchport trunk native vlan\s+(\d+)/) || blockText.match(/port trunk pvid vlan\s+(\d+)/);
+            if (nativeMatch) ifaceObj['Native VLAN/PVID'] = nativeMatch[1];
+          } else if (blockText.includes('switchport mode access') || blockText.includes('switchport access vlan') || blockText.match(/port link-type access/) || blockText.match(/port access vlan/)) {
+            ifaceObj['Mode'] = 'Access Port';
+            let vlanMatch = blockText.match(/switchport access vlan\s+(\d+)/) || blockText.match(/port access vlan\s+(\d+)/);
+            if (vlanMatch) ifaceObj['Access VLAN'] = vlanMatch[1];
+            let voiceMatch = blockText.match(/switchport voice vlan\s+(\d+)/);
+            if (voiceMatch) ifaceObj['Voice VLAN'] = voiceMatch[1];
+            if (blockText.includes('spanning-tree portfast') || blockText.includes('stp edged-port')) {
+              ifaceObj['Portfast/Edged'] = 'Enabled';
+            }
+          } else if (blockText.includes('ip address')) {
+            ifaceObj['Mode'] = 'Routed / SVI';
+            let ipMatch = blockText.match(/ip address\s+([\d\.]+)\s+([\d\.]+)/);
+            if (ipMatch) {
+              ifaceObj['IP Address'] = ipMatch[1];
+              ifaceObj['Subnet Mask'] = ipMatch[2];
+            }
+            let helperMatch = blockText.match(/ip helper-address\s+([\d\.]+)/) || blockText.match(/dhcp relay server-address\s+([\d\.]+)/);
+            if (helperMatch) ifaceObj['DHCP Helper/Relay'] = helperMatch[1];
+          } else {
+            ifaceObj['Mode'] = 'Default L2 / Unknown';
+          }
+          if (blockText.includes('channel-group')) {
+            let pcMatch = blockText.match(/channel-group\s+(\d+)/);
+            if (pcMatch) ifaceObj['Port-Channel'] = `Po${pcMatch[1]}`;
+          } else if (blockText.includes('port link-aggregation group')) {
+            let pcMatch = blockText.match(/port link-aggregation group\s+(\d+)/);
+            if (pcMatch) ifaceObj['Bridge-Aggregation'] = `BAGG${pcMatch[1]}`;
+          }
+          parsed.interfaces.push({ title: `Interface: ${ifaceName}`, params: ifaceObj });
+          itemsFound++;
+        } else if (currentBlockType === 'dhcp') {
+          let dhcpObj = {};
+          let poolName = currentBlock.trim();
+          let netMatch = blockText.match(/network\s+([\d\.]+)\s+([\d\.]+)/);
+          if (netMatch) dhcpObj['Network'] = `${netMatch[1]} (${netMatch[2]})`;
+          let gwMatch = blockText.match(/default-router\s+([^\n]+)/);
+          if (gwMatch) dhcpObj['Gateway'] = gwMatch[1].trim();
+          let dnsMatch = blockText.match(/dns-server\s+([^\n]+)/);
+          if (dnsMatch) dhcpObj['DNS'] = dnsMatch[1].trim();
+          parsed.dhcp.push({ title: poolName, params: dhcpObj });
+          itemsFound++;
+        } else if (currentBlockType === 'ospf') {
+          let ospfObj = {};
+          let pid = currentBlock.trim();
+          let ridMatch = blockText.match(/router-id\s+([\d\.]+)/);
+          if (ridMatch) ospfObj['Router ID'] = ridMatch[1];
+          let nets = [];
+          const netRegex = /network\s+([\d\.]+)\s+([\d\.]+)\s+area\s+(\d+)/g;
+          let match;
+          while ((match = netRegex.exec(blockText)) !== null) {
+            nets.push(`${match[1]} (A${match[3]})`);
+          }
+          if (nets.length > 0) ospfObj['Networks'] = nets.join(', ');
+          parsed.routing.push({ title: `OSPF Process ${pid}`, params: ospfObj });
+          itemsFound++;
+        }
+        currentBlockType = null;
+        currentBlock = null;
+        blockLines = [];
+      };
+
+      lines.forEach(line => {
+        if (line.match(/^!/) || line.match(/^#/)) return;
+        if (line.match(/^interface\s+(.*)/)) {
+          flushBlock();
+          currentBlockType = 'interface';
+          currentBlock = line.match(/^interface\s+(.*)/)[1];
+        } else if (line.match(/^ip dhcp pool\s+(.*)/) || line.match(/^dhcp server ip-pool\s+(.*)/)) {
+          flushBlock();
+          currentBlockType = 'dhcp';
+          currentBlock = line.match(/^ip dhcp pool\s+(.*)/) ? line.match(/^ip dhcp pool\s+(.*)/)[1] : line.match(/^dhcp server ip-pool\s+(.*)/)[1];
+        } else if (line.match(/^router ospf\s+(\d+)/) || line.match(/^ospf\s+(\d+)/)) {
+          flushBlock();
+          currentBlockType = 'ospf';
+          currentBlock = line.match(/^router ospf\s+(\d+)/) ? line.match(/^router ospf\s+(\d+)/)[1] : line.match(/^ospf\s+(\d+)/)[1];
+        } else if (line.match(/^vlan\s+([\d\,\-]+)/)) {
+          flushBlock();
+          let vlanIds = line.match(/^vlan\s+([\d\,\-]+)/)[1];
+          parsed.vlans.push({ title: `VLAN ID(s) ${vlanIds}`, params: { 'Status': 'Defined Globally' } });
+          itemsFound++;
+        } else if (line.match(/^ip route\s+([\d\.]+)\s+([\d\.]+)\s+([^\s]+)/) || line.match(/^ip route-static\s+([\d\.]+)\s+([\d\.]+)\s+([^\s]+)/)) {
+          let srMatch = line.match(/^ip route\s+([\d\.]+)\s+([\d\.]+)\s+([^\s]+)/) || line.match(/^ip route-static\s+([\d\.]+)\s+([\d\.]+)\s+([^\s]+)/);
+          parsed.routing.push({ title: `Static Route to ${srMatch[1]}`, params: { 'Mask': srMatch[2], 'Next-Hop / Exit': srMatch[3] } });
+          itemsFound++;
+        } else if (line.match(/^hostname\s+(.*)/) || line.match(/^sysname\s+(.*)/)) {
+          let matched = line.match(/^hostname\s+(.*)/) || line.match(/^sysname\s+(.*)/);
+          parsed.globals['Hostname'] = matched[1];
+          itemsFound++;
+        } else if (line.match(/^ip domain-name\s+(.*)/)) {
+          parsed.globals['Domain Name'] = line.match(/^ip domain-name\s+(.*)/)[1];
+          itemsFound++;
+        } else if (currentBlockType) {
+          blockLines.push(line);
+        }
+      });
+      flushBlock();
+
+      function renderCategory(icon, categoryTitle, itemsArray) {
+        if (!itemsArray || itemsArray.length === 0) return '';
+        let cardsHtml = itemsArray.map(item => {
+          let detailsHTML = Object.entries(item.params).map(([k, v]) => `
+            <div class="flex justify-between items-center py-1 border-b border-white/10 last:border-0 last:pb-0">
+              <span class="text-gray-400 text-[12px]">${k}</span>
+              <span class="text-white font-mono text-[11px] text-right truncate max-w-[130px]" title="${v}">${v}</span>
+            </div>
+          `).join('');
+          return `
+            <div class="bg-[#161a23] rounded-xl p-3 border border-white/10 hover:border-brandAccent/30 transition-colors shadow-lg">
+              <div class="text-[13px] font-bold text-white mb-2 pb-1.5 border-b border-white/10 truncate" title="${item.title}">${item.title}</div>
+              <div class="space-y-0.5">${detailsHTML}</div>
+            </div>
+          `;
+        }).join('');
+        return `
+          <div class="mb-6">
+            <div class="flex items-center gap-2 mb-3 text-brandAccent">
+              <i data-lucide="${icon}" class="w-4 h-4"></i>
+              <h4 class="text-sm font-bold uppercase tracking-wider">${categoryTitle} <span class="text-gray-500 font-normal ml-1 text-[11px]">(${itemsArray.length})</span></h4>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${cardsHtml}</div>
+          </div>
+        `;
+      }
+
+      let resultsHTML = '';
+      if (Object.keys(parsed.globals).length > 0) {
+        let globalParams = Object.entries(parsed.globals).map(([k, v]) => `
+          <div class="flex flex-col py-1">
+            <span class="text-gray-400 text-[11px] uppercase font-bold tracking-wider">${k}</span>
+            <span class="text-white font-mono text-[13px]">${v}</span>
+          </div>
+        `).join('');
+        resultsHTML += `
+          <div class="mb-6 bg-brandAccent/10 rounded-xl p-4 border border-brandAccent/20">
+            <div class="flex items-center gap-2 mb-2 text-brandAccent">
+              <i data-lucide="globe" class="w-4 h-4"></i>
+              <h4 class="text-sm font-bold uppercase tracking-wider">Global Settings</h4>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mt-3">${globalParams}</div>
+          </div>
+        `;
+      }
+
+      resultsHTML += renderCategory('server', 'DHCP Pools', parsed.dhcp);
+      resultsHTML += renderCategory('network', 'VLANs', parsed.vlans);
+      resultsHTML += renderCategory('link', 'Interfaces', parsed.interfaces);
+      resultsHTML += renderCategory('route', 'Routing', parsed.routing);
+
+      if (itemsFound === 0) {
+        resultsHTML = `
+          <div class="flex flex-col items-center justify-center py-12 text-center bg-[#161a23] rounded-xl border border-dashed border-white/10">
+            <i data-lucide="info" class="w-10 h-10 text-gray-500 mb-3 block"></i>
+            <span class="text-gray-400 text-[13px]">No valid parsing hooks triggered for this snippet.<br>Try pasting a hostname, DHCP pool, interface, or routing block.</span>
+          </div>
+        `;
+      }
+
+      resultsDiv.innerHTML = resultsHTML;
+      if (window.lucide) lucide.createIcons();
+    });
+
+    renderForm(templateType.value);
+  });
+</script>
+{% endblock %}

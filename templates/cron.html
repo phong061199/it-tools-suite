@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block head_extra %}
+<script src="https://unpkg.com/cronstrue@2.47.0/dist/cronstrue.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between border-b border-white/10 pb-4">
+  <div class="flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl bg-brandAccent/10 flex items-center justify-center border border-brandAccent/20">
+      <i data-lucide="clock" class="w-5 h-5 text-brandAccent"></i>
+    </div>
+    <h2 class="text-xl font-bold text-white tracking-tight">Cron Expression Helper</h2>
+  </div>
+</div>
+
+<div class="w-full max-w-5xl space-y-8">
+  <!-- Quick Presets -->
+  <div>
+    <h3 class="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-4">Quick Presets</h3>
+    <div class="flex flex-wrap gap-3">
+      <button class="preset-btn px-4 py-2 rounded-lg bg-[#161a23] border border-white/10 hover:bg-[#1E293B] transition-all text-sm font-medium text-gray-400 hover:text-white" data-cron="* * * * *">Every Minute</button>
+      <button class="preset-btn px-4 py-2 rounded-lg bg-[#161a23] border border-white/10 hover:bg-[#1E293B] transition-all text-sm font-medium text-gray-400 hover:text-white" data-cron="*/5 * * * *">Every 5 Minutes</button>
+      <button class="preset-btn px-4 py-2 rounded-lg bg-[#161a23] border border-white/10 hover:bg-[#1E293B] transition-all text-sm font-medium text-gray-400 hover:text-white" data-cron="0 * * * *">Every Hour</button>
+      <button class="preset-btn px-4 py-2 rounded-lg bg-[#161a23] border border-white/10 hover:bg-[#1E293B] transition-all text-sm font-medium text-gray-400 hover:text-white" data-cron="0 0 * * *">Daily at Midnight</button>
+      <button class="preset-btn px-4 py-2 rounded-lg bg-[#161a23] border border-white/10 hover:bg-[#1E293B] transition-all text-sm font-medium text-gray-400 hover:text-white" data-cron="0 0 * * 0">Every Sunday</button>
+      <button class="preset-btn px-4 py-2 rounded-lg bg-[#161a23] border border-white/10 hover:bg-[#1E293B] transition-all text-sm font-medium text-gray-400 hover:text-white" data-cron="0 0 1 * *">Monthly (1st)</button>
+    </div>
+  </div>
+
+  <div class="h-px w-full bg-[#1E293B]"></div>
+
+  <!-- Expression Builder -->
+  <div>
+    <h3 class="text-[11px] font-bold text-gray-400 uppercase tracking-widest mb-6">Expression Builder</h3>
+    <div class="grid grid-cols-5 gap-4">
+      <div class="flex flex-col items-center gap-2">
+        <span class="text-sm font-medium text-gray-400">Minute</span>
+        <input type="text" id="partMinute" value="*"
+          class="cron-part w-full max-w-[80px] text-center bg-transparent border-b-2 border-white/10 text-xl font-mono text-white focus:border-brandAccent focus:outline-none focus:ring-0 pb-1 cursor-text"
+          placeholder="0-59" />
+      </div>
+      <div class="flex flex-col items-center gap-2">
+        <span class="text-sm font-medium text-gray-400">Hour</span>
+        <input type="text" id="partHour" value="*"
+          class="cron-part w-full max-w-[80px] text-center bg-transparent border-b-2 border-white/10 text-xl font-mono text-white focus:border-brandAccent focus:outline-none focus:ring-0 pb-1 cursor-text"
+          placeholder="0-23" />
+      </div>
+      <div class="flex flex-col items-center gap-2">
+        <span class="text-sm font-medium text-gray-400">Day</span>
+        <input type="text" id="partDay" value="*"
+          class="cron-part w-full max-w-[80px] text-center bg-transparent border-b-2 border-white/10 text-xl font-mono text-white focus:border-brandAccent focus:outline-none focus:ring-0 pb-1 cursor-text"
+          placeholder="1-31" />
+      </div>
+      <div class="flex flex-col items-center gap-2">
+        <span class="text-sm font-medium text-gray-400">Month</span>
+        <input type="text" id="partMonth" value="*"
+          class="cron-part w-full max-w-[80px] text-center bg-transparent border-b-2 border-white/10 text-xl font-mono text-white focus:border-brandAccent focus:outline-none focus:ring-0 pb-1 cursor-text"
+          placeholder="1-12" />
+      </div>
+      <div class="flex flex-col items-center gap-2">
+        <span class="text-sm font-medium text-gray-400">Weekday</span>
+        <input type="text" id="partWeekday" value="*"
+          class="cron-part w-full max-w-[80px] text-center bg-transparent border-b-2 border-white/10 text-xl font-mono text-white focus:border-brandAccent focus:outline-none focus:ring-0 pb-1 cursor-text"
+          placeholder="0-6" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Final Output Panel -->
+  <div class="bg-[#000000] border border-blue-500/20 rounded-2xl p-10 flex flex-col items-center justify-center gap-8 relative overflow-hidden ring-1 ring-white/10">
+    <div class="flex items-center gap-6 text-4xl sm:text-5xl md:text-6xl font-black text-brandAccent font-mono tracking-widest relative z-10" id="finalCronDisplay">
+      * * * * *
+      <button id="copyBtn" class="ml-4 text-gray-500 hover:text-white transition-colors" title="Copy to clipboard">
+        <i data-lucide="copy" class="w-6 h-6"></i>
+      </button>
+    </div>
+    <div class="relative z-10">
+      <span id="humanOutput" class="text-lg font-bold text-gray-400 tracking-wide text-center block">Every minute</span>
+      <span id="errorOutput" class="hidden text-red-400 font-medium text-sm text-center block mt-2"></span>
+    </div>
+    <div class="absolute -right-10 -bottom-10 opacity-[0.02] pointer-events-none">
+      <i data-lucide="clock-10" class="w-64 h-64 text-brandAccent"></i>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const pMin = document.getElementById("partMinute");
+    const pHour = document.getElementById("partHour");
+    const pDay = document.getElementById("partDay");
+    const pMon = document.getElementById("partMonth");
+    const pWeek = document.getElementById("partWeekday");
+    const inputs = [pMin, pHour, pDay, pMon, pWeek];
+
+    const finalDisplay = document.getElementById("finalCronDisplay");
+    const humanOutput = document.getElementById("humanOutput");
+    const errorOutput = document.getElementById("errorOutput");
+
+    const setFinalDisplay = (str) => {
+      finalDisplay.innerHTML = `${str} <button id="copyBtn" class="ml-4 text-gray-500 hover:text-white transition-colors focus:outline-none" title="Copy to clipboard"><i data-lucide="copy" class="w-6 h-6"></i></button>`;
+      if (window.lucide) window.lucide.createIcons();
+
+      const newCopyBtn = document.getElementById("copyBtn");
+      newCopyBtn.addEventListener("click", () => {
+        navigator.clipboard.writeText(str).then(() => {
+          const icon = newCopyBtn.querySelector('svg, i');
+          if (icon) {
+            newCopyBtn.innerHTML = '<i data-lucide="check" class="w-6 h-6 text-green-500"></i>';
+            if (window.lucide) window.lucide.createIcons();
+            setTimeout(() => {
+              newCopyBtn.innerHTML = '<i data-lucide="copy" class="w-6 h-6"></i>';
+              if (window.lucide) window.lucide.createIcons();
+            }, 2000);
+          }
+        });
+      });
+    };
+
+    const updateAll = () => {
+      const cronStr = inputs.map(i => i.value.trim() || '*').join(' ');
+      setFinalDisplay(cronStr);
+      try {
+        const translation = cronstrue.toString(cronStr);
+        humanOutput.textContent = translation;
+        humanOutput.classList.remove("hidden");
+        errorOutput.classList.add("hidden");
+      } catch (err) {
+        humanOutput.classList.add("hidden");
+        errorOutput.classList.remove("hidden");
+        errorOutput.textContent = "Invalid Cron Expression";
+      }
+    };
+
+    inputs.forEach(input => {
+      input.addEventListener("input", updateAll);
+      input.addEventListener("focus", function () { this.select(); });
+    });
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const parts = btn.getAttribute("data-cron").split(' ');
+        if (parts.length === 5) {
+          pMin.value = parts[0];
+          pHour.value = parts[1];
+          pDay.value = parts[2];
+          pMon.value = parts[3];
+          pWeek.value = parts[4];
+          updateAll();
+        }
+      });
+    });
+
+    updateAll();
+  });
+</script>
+{% endblock %}

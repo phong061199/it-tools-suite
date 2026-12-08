@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-6 flex items-center gap-3">
+  <div class="w-10 h-10 rounded-xl bg-[#1E293B] flex items-center justify-center border border-white/10">
+    <i data-lucide="lock" class="w-5 h-5 text-brandAccent"></i>
+  </div>
+  <h2 class="text-2xl font-bold text-white tracking-tight">Chmod Calculator</h2>
+</div>
+
+<div class="w-full max-w-4xl">
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+    <!-- Controls Column -->
+    <div class="glass-panel p-6">
+      <div class="space-y-6">
+        <div class="grid grid-cols-4 gap-4 text-center">
+          <div></div>
+          <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Read</div>
+          <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Write</div>
+          <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Execute</div>
+        </div>
+
+        <!-- Owner Row -->
+        <div class="grid grid-cols-4 gap-4 items-center text-center">
+          <div class="text-sm font-semibold text-gray-400 text-left">Owner</div>
+          <div class="flex justify-center">
+            <input type="checkbox" class="w-5 h-5 rounded border-gray-600 bg-[#161a23] accent-brandAccent chmod-cb" data-val="400" checked />
+          </div>
+          <div class="flex justify-center">
+            <input type="checkbox" class="w-5 h-5 rounded border-gray-600 bg-[#161a23] accent-brandAccent chmod-cb" data-val="200" checked />
+          </div>
+          <div class="flex justify-center">
+            <input type="checkbox" class="w-5 h-5 rounded border-gray-600 bg-[#161a23] accent-brandAccent chmod-cb" data-val="100" checked />
+          </div>
+        </div>
+
+        <!-- Group Row -->
+        <div class="grid grid-cols-4 gap-4 items-center text-center border-t border-white/10 pt-4">
+          <div class="text-sm font-semibold text-gray-400 text-left">Group</div>
+          <div class="flex justify-center">
+            <input type="checkbox" class="w-5 h-5 rounded border-gray-600 bg-[#161a23] accent-brandAccent chmod-cb" data-val="40" checked />
+          </div>
+          <div class="flex justify-center">
+            <input type="checkbox" class="w-5 h-5 rounded border-gray-600 bg-[#161a23] accent-brandAccent chmod-cb" data-val="20" />
+          </div>
+          <div class="flex justify-center">
+            <input type="checkbox" class="w-5 h-5 rounded border-gray-600 bg-[#161a23] accent-brandAccent chmod-cb" data-val="10" checked />
+          </div>
+        </div>
+
+        <!-- Public Row -->
+        <div class="grid grid-cols-4 gap-4 items-center text-center border-t border-white/10 pt-4">
+          <div class="text-sm font-semibold text-gray-400 text-left">Public</div>
+          <div class="flex justify-center">
+            <input type="checkbox" class="w-5 h-5 rounded border-gray-600 bg-[#161a23] accent-brandAccent chmod-cb" data-val="4" checked />
+          </div>
+          <div class="flex justify-center">
+            <input type="checkbox" class="w-5 h-5 rounded border-gray-600 bg-[#161a23] accent-brandAccent chmod-cb" data-val="2" />
+          </div>
+          <div class="flex justify-center">
+            <input type="checkbox" class="w-5 h-5 rounded border-gray-600 bg-[#161a23] accent-brandAccent chmod-cb" data-val="1" checked />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Output Column -->
+    <div class="flex flex-col gap-6">
+      <div class="glass-panel p-6 flex-1 flex flex-col justify-center items-center text-center relative overflow-hidden">
+        <div class="absolute inset-0 bg-gradient-to-br from-brandAccent/10 to-transparent"></div>
+        <div class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-2 relative z-10">
+          Linux Permissions
+        </div>
+        <div id="octalOutput" class="text-6xl font-black text-white font-mono tracking-tighter mb-2 relative z-10">755</div>
+        <div id="symbolicOutput" class="text-xl font-mono text-brandAccent font-bold relative z-10">-rwxr-xr-x</div>
+      </div>
+
+      <div class="glass-panel p-4 flex items-center justify-between">
+        <code id="cmdOutput" class="text-gray-400 font-mono text-sm">chmod 755 file.txt</code>
+        <button id="copyCmdBtn"
+          class="p-1.5 rounded-md text-gray-400 hover:text-white hover:bg-[#1E293B] transition-colors">
+          <i data-lucide="copy" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const checkboxes = document.querySelectorAll(".chmod-cb");
+    const octalOutput = document.getElementById("octalOutput");
+    const symbolicOutput = document.getElementById("symbolicOutput");
+    const cmdOutput = document.getElementById("cmdOutput");
+    const copyCmdBtn = document.getElementById("copyCmdBtn");
+
+    function calculatePermissions() {
+      let total = 0;
+      checkboxes.forEach(cb => {
+        if (cb.checked) total += parseInt(cb.getAttribute("data-val"), 10);
+      });
+
+      let octalStr = total.toString().padStart(3, '0');
+      octalOutput.textContent = octalStr;
+
+      let symbolicStr = "-";
+      const symMap = {
+        400: 'r', 200: 'w', 100: 'x',
+        40: 'r', 20: 'w', 10: 'x',
+        4: 'r', 2: 'w', 1: 'x'
+      };
+      const permValues = [400, 200, 100, 40, 20, 10, 4, 2, 1];
+      permValues.forEach(val => {
+        const cb = document.querySelector(`.chmod-cb[data-val="${val}"]`);
+        symbolicStr += (cb && cb.checked) ? symMap[val] : "-";
+      });
+
+      symbolicOutput.textContent = symbolicStr;
+      cmdOutput.textContent = `chmod ${octalStr} file.txt`;
+    }
+
+    checkboxes.forEach(cb => cb.addEventListener("change", calculatePermissions));
+
+    copyCmdBtn.addEventListener("click", () => {
+      navigator.clipboard.writeText(cmdOutput.textContent).then(() => {
+        copyCmdBtn.innerHTML = '<i data-lucide="check" class="w-4 h-4 text-green-400"></i>';
+        lucide.createIcons();
+        setTimeout(() => {
+          copyCmdBtn.innerHTML = '<i data-lucide="copy" class="w-4 h-4"></i>';
+          lucide.createIcons();
+        }, 2000);
+      });
+    });
+
+    calculatePermissions();
+  });
+</script>
+{% endblock %}

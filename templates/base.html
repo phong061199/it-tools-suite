@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}IT Tools{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brandBase: '#020617',
+            brandPrimary: '#0f172a',
+            brandSecondary: '#1e293b',
+            brandAccent: '#22c55e',
+            brandText: '#f8fafc',
+            panel: '#0f172a',
+            panelHover: '#1e293b',
+            surface: '#020617',
+            borderC: 'rgba(255, 255, 255, 0.1)',
+            textMain: '#f8fafc',
+            textMuted: '#94a3b8',
+            textFaint: '#64748b',
+          },
+          fontFamily: {
+            sans: ['"Nunito Sans"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],
+            mono: ['"Fira Code"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Nunito+Sans:wght@300;400;500;600;700;800&display=swap');
+
+    body {
+      background-color: #020617;
+      color: #f8fafc;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    .sidebar {
+      background: rgba(2, 6, 23, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid rgba(255, 255, 255, 0.03);
+    }
+
+    .glass-input {
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      color: #f8fafc;
+      transition: all 0.2s ease;
+    }
+
+    .glass-input:focus {
+      outline: none;
+      border-color: #22c55e;
+      background: rgba(15, 23, 42, 0.8);
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.15);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #3A3A3C;
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4A4A4C;
+    }
+  </style>
+  {% block head_extra %}{% endblock %}
+</head>
+
+<body
+  class="font-sans antialiased h-screen flex relative overflow-hidden bg-brandBase text-brandText selection:bg-brandAccent selection:text-white">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileBackdrop" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-30 md:hidden"
+    onclick="toggleMobileSidebar(false)"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="appSidebar"
+    class="w-[240px] sidebar flex flex-col fixed md:static inset-y-0 left-0 z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-200 shrink-0 h-full">
+    <div class="px-5 py-6 flex items-center justify-between border-b border-white/5 bg-brandBase/40">
+      <a href="/" class="flex items-center gap-3">
+        <img src="/static/logo.png" class="h-8 w-auto object-contain shrink-0 rounded-md" alt="EMASI">
+        <h1 class="font-bold text-gray-100 tracking-tight text-[15px]">IT Tools</h1>
+      </a>
+      <button type="button" onclick="toggleMobileSidebar(false)" class="md:hidden text-gray-400 hover:text-white">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <nav class="flex-1 px-3 py-2 space-y-0.5 overflow-y-auto scrollbar-thin text-[13px] font-medium">
+
+      <div class="text-[11px] font-semibold text-gray-500 mb-1 mt-2 px-3">Discovery &amp; Network</div>
+      <a href="/"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'port_tracer' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <i data-lucide="crosshair" class="w-4 h-4 {% if active_page == 'port_tracer' %}text-white{% else %}text-gray-400{% endif %}"></i> Port Tracer
+      </a>
+      <a href="/config-template"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'config_template' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <i data-lucide="terminal-square" class="w-4 h-4 {% if active_page == 'config_template' %}text-white{% else %}text-gray-400{% endif %}"></i> Switch Config
+      </a>
+      <a href="/dns"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'dns' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <i data-lucide="globe" class="w-4 h-4 {% if active_page == 'dns' %}text-white{% else %}text-gray-400{% endif %}"></i> DNS Lookup
+      </a>
+      <a href="/mac"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'mac' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <i data-lucide="cpu" class="w-4 h-4 {% if active_page == 'mac' %}text-white{% else %}text-gray-400{% endif %}"></i> MAC Vendor
+      </a>
+      <a href="/ssl"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'ssl' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <i data-lucide="shield-check" class="w-4 h-4 {% if active_page == 'ssl' %}text-white{% else %}text-gray-400{% endif %}"></i> SSL/TLS Check
+      </a>
+
+      <div class="text-[11px] font-semibold text-gray-500 mb-1 mt-4 px-3">Calculators</div>
+      <a href="/subnet"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'subnet' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <span class="w-4 h-4 flex items-center justify-center font-serif italic text-sm font-semibold {% if active_page == 'subnet' %}text-white{% else %}text-gray-400{% endif %}">ƒ<span
+            class="text-[9px] mt-1 ml-[1px] font-sans shrink-0 block">(x)</span></span> Subnet Calc
+      </a>
+      <a href="/raid"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'raid' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <i data-lucide="database" class="w-4 h-4 {% if active_page == 'raid' %}text-white{% else %}text-gray-400{% endif %}"></i> RAID Calc
+      </a>
+
+      <div class="text-[11px] font-semibold text-gray-500 mb-1 mt-4 px-3">Cloud &amp; DevOps</div>
+      <a href="/chmod"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'chmod' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <i data-lucide="lock" class="w-4 h-4 {% if active_page == 'chmod' %}text-white{% else %}text-gray-400{% endif %}"></i> Chmod Calc
+      </a>
+      <a href="/cron"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'cron' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <i data-lucide="clock" class="w-4 h-4 {% if active_page == 'cron' %}text-white{% else %}text-gray-400{% endif %}"></i> Cron Helper
+      </a>
+
+      <div class="text-[11px] font-semibold text-gray-500 mb-1 mt-4 px-3">Utilities</div>
+      <a href="/password"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'password' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <i data-lucide="key" class="w-4 h-4 {% if active_page == 'password' %}text-white{% else %}text-gray-400{% endif %}"></i> Password Gen
+      </a>
+      <a href="/qr"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'qr' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <i data-lucide="qr-code" class="w-4 h-4 {% if active_page == 'qr' %}text-white{% else %}text-gray-400{% endif %}"></i> QR Generator
+      </a>
+      <a href="/pdf"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors {% if active_page == 'pdf' %}bg-brandAccent shadow-sm text-white{% else %}text-gray-400 hover:text-gray-200 hover:bg-white/5{% endif %}">
+        <i data-lucide="file-text" class="w-4 h-4 {% if active_page == 'pdf' %}text-white{% else %}text-gray-400{% endif %}"></i> PDF Tools
+      </a>
+
+      <div class="mt-4 mb-2"></div>
+    </nav>
+  </aside>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 h-full overflow-y-auto bg-brandPrimary relative z-10 scrollbar-thin">
+    <!-- Mobile Header -->
+    <header class="md:hidden glass-panel border-b border-white/10 sticky top-0 z-50 rounded-none">
+      <div class="px-4 py-3 flex items-center justify-between">
+        <a href="/" class="flex items-center gap-2">
+          <img src="/static/logo.png" class="h-8 w-auto object-contain shrink-0 rounded-md" alt="EMASI">
+          <span class="font-bold text-white tracking-tight">IT Tools</span>
+        </a>
+        <button type="button" onclick="toggleMobileSidebar(true)" class="text-gray-400 hover:text-white p-1">
+          <i data-lucide="menu" class="w-6 h-6"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="p-6 md:p-10 max-w-7xl mx-auto min-h-full">
+      <!-- Flash Messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="mb-6 space-y-2">
+            {% for category, msg in messages %}
+              <div class="px-4 py-3 rounded-xl border text-sm font-medium flex items-center gap-2.5
+                {% if category == 'error' %}bg-red-500/10 border-red-500/20 text-red-400{% else %}bg-brandAccent/10 border-brandAccent/20 text-brandAccent{% endif %}">
+                <i data-lucide="{% if category == 'error' %}alert-circle{% else %}check-circle{% endif %}" class="w-4 h-4 shrink-0"></i>
+                <span>{{ msg }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <!-- Modals Container -->
+  {% block modals %}{% endblock %}
+
+  <script>
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById('appSidebar');
+      const backdrop = document.getElementById('mobileBackdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+    lucide.createIcons();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+
+</html>

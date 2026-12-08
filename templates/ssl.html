@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between border-b border-borderC pb-4">
+  <div class="flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl bg-brandAccent/10 flex items-center justify-center border border-brandAccent/20">
+      <i data-lucide="shield-check" class="w-5 h-5 text-brandAccent"></i>
+    </div>
+    <h2 class="text-xl font-bold text-textMain tracking-tight">SSL/TLS Certificate Inspector</h2>
+  </div>
+</div>
+
+<div class="w-full max-w-4xl space-y-6">
+  <!-- Search Box -->
+  <div
+    class="bg-panelHover p-2 rounded-2xl flex shadow-lg border border-borderC ring-1 ring-black/20 focus-within:border-brandSecondary transition-all">
+    <div class="pl-4 flex items-center justify-center pointer-events-none">
+      <i data-lucide="globe" class="w-5 h-5 text-textMuted"></i>
+    </div>
+    <input type="text" id="sslDomain" placeholder="Enter domain (e.g. google.com)"
+      class="flex-1 bg-transparent border-none px-4 py-3 text-lg text-textMain placeholder-textMuted/50 focus:outline-none focus:ring-0 font-mono tracking-wide"
+      autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+    <button id="lookupBtn"
+      class="bg-brandSecondary hover:bg-white/10 text-white px-8 rounded-xl font-semibold tracking-wide transition-all active:scale-[0.98] flex items-center gap-2 border border-borderC">
+      <i data-lucide="search" class="w-4 h-4"></i>
+      Check
+    </button>
+  </div>
+
+  <!-- Loading State -->
+  <div id="loadingIndicator" class="hidden flex-col items-center justify-center py-12 gap-4">
+    <div class="w-8 h-8 relative">
+      <div class="absolute inset-0 rounded-full border-t-2 border-brandAccent animate-spin"></div>
+      <div class="absolute inset-0 rounded-full border-r-2 border-white/20 animate-spin"
+        style="animation-direction: reverse; animation-duration: 1.5s;"></div>
+    </div>
+    <p class="text-textMuted text-sm font-semibold tracking-widest uppercase animate-pulse">Contacting Server...</p>
+  </div>
+
+  <!-- Results Dashboard -->
+  <div id="resultsContainer" class="hidden flex flex-col gap-6">
+    <!-- Top Badges / Main Info -->
+    <div id="cryptoValidContainer"
+      class="bg-panel border border-borderC rounded-2xl p-6 flex items-center justify-between relative overflow-hidden">
+      <div class="absolute -right-12 -top-12 w-48 h-48 bg-brandAccent/5 rounded-full blur-3xl pointer-events-none"
+        id="statusGlow"></div>
+
+      <div class="flex flex-col gap-2 relative z-10">
+        <div class="flex items-center gap-3">
+          <h3 class="text-3xl font-bold text-textMain tracking-tight" id="certDomain">google.com</h3>
+          <div id="statusBadge"
+            class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-green-500/10 text-green-400 border border-green-500/20">
+            <i data-lucide="check-circle" class="w-4 h-4" id="statusIcon"></i>
+            <span id="statusText">Valid</span>
+          </div>
+        </div>
+        <p class="text-textMuted text-sm flex items-center gap-2">
+          <i data-lucide="building-2" class="w-4 h-4"></i> <span id="certOrg">Google Trust Services</span>
+        </p>
+      </div>
+
+      <div class="flex flex-col items-end relative z-10">
+        <div class="text-5xl font-black text-white tracking-tighter" id="daysRemaining">82</div>
+        <div class="text-textMuted text-xs font-bold uppercase tracking-widest mt-1">Days Remaining</div>
+      </div>
+    </div>
+
+    <!-- Detail Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Issuer Card -->
+      <div class="bg-panel border border-borderC rounded-2xl p-6 group hover:border-gray-600 transition-colors">
+        <div class="flex items-center gap-2 text-textMuted mb-4">
+          <i data-lucide="award" class="w-5 h-5 text-purple-400"></i>
+          <span class="text-xs font-bold uppercase tracking-widest">Issuer (CA)</span>
+        </div>
+        <div class="text-textMain font-medium truncate" title="Issuer Name">
+          <span id="certIssuer">Google Trust Services LLC</span>
+        </div>
+      </div>
+
+      <!-- Serial Card -->
+      <div class="bg-panel border border-borderC rounded-2xl p-6 group hover:border-gray-600 transition-colors">
+        <div class="flex items-center gap-2 text-textMuted mb-4">
+          <i data-lucide="hash" class="w-5 h-5 text-blue-400"></i>
+          <span class="text-xs font-bold uppercase tracking-widest">Serial Number</span>
+        </div>
+        <div class="text-textMain font-mono text-sm truncate" title="Serial Number">
+          <span id="certSerial">00:1A:2B:3C:4D:5E</span>
+        </div>
+      </div>
+
+      <!-- Valid From Card -->
+      <div class="bg-panel border border-borderC rounded-2xl p-6 group hover:border-gray-600 transition-colors">
+        <div class="flex items-center gap-2 text-textMuted mb-4">
+          <i data-lucide="calendar-check" class="w-5 h-5 text-emerald-400"></i>
+          <span class="text-xs font-bold uppercase tracking-widest">Valid From</span>
+        </div>
+        <div class="text-textMain font-mono text-sm">
+          <span id="certFrom">May 09, 2024</span>
+        </div>
+      </div>
+
+      <!-- Valid To Card -->
+      <div class="bg-panel border border-borderC rounded-2xl p-6 group hover:border-gray-600 transition-colors">
+        <div class="flex items-center gap-2 text-textMuted mb-4">
+          <i data-lucide="calendar-x" class="w-5 h-5 text-rose-400"></i>
+          <span class="text-xs font-bold uppercase tracking-widest">Valid Until</span>
+        </div>
+        <div class="text-textMain font-mono text-sm">
+          <span id="certTo">Aug 01, 2024</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error State -->
+  <div id="errorState" class="hidden bg-red-500/10 border border-red-500/20 rounded-2xl p-6 flex items-start gap-4">
+    <div class="p-2 bg-red-500/20 rounded-lg text-red-400 shrink-0">
+      <i data-lucide="alert-octagon" class="w-6 h-6"></i>
+    </div>
+    <div class="flex-1 pt-1">
+      <h4 class="text-red-400 font-bold mb-1">Lookup Failed</h4>
+      <div id="errorDetail" class="text-red-300/80 text-sm font-mono break-words leading-relaxed">Connection timed out.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const input = document.getElementById('sslDomain');
+    const btn = document.getElementById('lookupBtn');
+    const loading = document.getElementById('loadingIndicator');
+    const results = document.getElementById('resultsContainer');
+    const errorState = document.getElementById('errorState');
+    const errorDetail = document.getElementById('errorDetail');
+
+    const domDomain = document.getElementById('certDomain');
+    const domOrg = document.getElementById('certOrg');
+    const domDays = document.getElementById('daysRemaining');
+    const domIssuer = document.getElementById('certIssuer');
+    const domSerial = document.getElementById('certSerial');
+    const domFrom = document.getElementById('certFrom');
+    const domTo = document.getElementById('certTo');
+
+    const statusBadge = document.getElementById('statusBadge');
+    const statusIcon = document.getElementById('statusIcon');
+    const statusText = document.getElementById('statusText');
+    const statusGlow = document.getElementById('statusGlow');
+
+    const updateStatusUI = (days) => {
+      statusBadge.className = "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border";
+      if (days <= 0) {
+        statusBadge.classList.add('bg-red-500/10', 'text-red-400', 'border-red-500/20');
+        statusIcon.setAttribute('data-lucide', 'x-circle');
+        statusText.textContent = 'Expired';
+        statusGlow.className = "absolute -right-12 -top-12 w-48 h-48 bg-red-500/5 rounded-full blur-3xl pointer-events-none";
+      } else if (days < 30) {
+        statusBadge.classList.add('bg-yellow-500/10', 'text-yellow-400', 'border-yellow-500/20');
+        statusIcon.setAttribute('data-lucide', 'alert-triangle');
+        statusText.textContent = 'Expiring Soon';
+        statusGlow.className = "absolute -right-12 -top-12 w-48 h-48 bg-yellow-500/5 rounded-full blur-3xl pointer-events-none";
+      } else {
+        statusBadge.classList.add('bg-green-500/10', 'text-green-400', 'border-green-500/20');
+        statusIcon.setAttribute('data-lucide', 'check-circle');
+        statusText.textContent = 'Valid';
+        statusGlow.className = "absolute -right-12 -top-12 w-48 h-48 bg-brandAccent/5 rounded-full blur-3xl pointer-events-none";
+      }
+      lucide.createIcons();
+    };
+
+    const performLookup = async () => {
+      const domain = input.value.trim();
+      if (!domain) return;
+
+      results.classList.add('hidden');
+      errorState.classList.add('hidden');
+      loading.classList.remove('hidden');
+      loading.classList.add('flex');
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+
+      try {
+        const url = `/api/ssl?domain=${encodeURIComponent(domain)}`;
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (!response.ok) {
+          errorDetail.textContent = data.details || data.error || "Unknown Error";
+          if (data.error) {
+            errorDetail.innerHTML = `<strong>${data.error}</strong><br/>${data.details ? data.details : ''}`;
+          }
+          errorState.classList.remove('hidden');
+        } else {
+          domDomain.textContent = data.subject || domain;
+          domOrg.textContent = data.organization || "SSL Certificate";
+          domDays.textContent = data.days_remaining;
+          domIssuer.textContent = data.issuer;
+          domSerial.textContent = data.serial_number;
+          domFrom.textContent = data.valid_from;
+          domTo.textContent = data.valid_to;
+
+          updateStatusUI(data.days_remaining);
+          results.classList.remove('hidden');
+        }
+      } catch (err) {
+        errorDetail.textContent = "Network error or failure reaching backend.";
+        errorState.classList.remove('hidden');
+      } finally {
+        loading.classList.add('hidden');
+        loading.classList.remove('flex');
+        btn.disabled = false;
+        btn.classList.remove('opacity-50');
+      }
+    };
+
+    btn.addEventListener('click', performLookup);
+    input.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') performLookup();
+    });
+  });
+</script>
+{% endblock %}

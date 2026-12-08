@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+
+{% block head_extra %}
+<style>
+  .donut {
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    background: conic-gradient(#22c55e 0% 75%, #3b82f6 75% 100%, #f97316 100% 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.5) inset;
+  }
+
+  .donut-inner {
+    width: 130px;
+    height: 130px;
+    border-radius: 50%;
+    background-color: #1a1e27;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between border-b border-borderC pb-4">
+  <div class="flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl bg-brandAccent/10 flex items-center justify-center border border-brandAccent/20">
+      <i data-lucide="database" class="w-5 h-5 text-brandAccent"></i>
+    </div>
+    <h2 class="text-xl font-bold text-textMain tracking-tight">Advanced RAID Calculator</h2>
+  </div>
+</div>
+
+<div class="w-full max-w-7xl">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Left Column: CONFIGURATION -->
+    <div class="lg:col-span-4 flex flex-col gap-6">
+      <div class="bg-panel border border-borderC rounded-2xl p-6">
+        <h3 class="text-xs font-bold text-textFaint uppercase tracking-widest mb-6">Configuration</h3>
+        <div class="space-y-6">
+          <div>
+            <label class="block text-xs font-medium text-textMuted mb-2">RAID Level</label>
+            <div class="relative">
+              <select id="raidLevel"
+                class="glass-input block w-full rounded-xl px-4 py-3 text-textMain bg-panel border-borderC ring-0 outline-none focus:border-brandAccent/50 transition-colors cursor-pointer appearance-none text-sm">
+                <option value="0" class="bg-panelHover">RAID 0 (Stripe)</option>
+                <option value="1" class="bg-panelHover">RAID 1 (Mirror)</option>
+                <option value="5" class="bg-panelHover" selected>RAID 5 (Parity)</option>
+                <option value="6" class="bg-panelHover">RAID 6 (Dual Parity)</option>
+                <option value="10" class="bg-panelHover">RAID 10 (Stripe of Mirrors)</option>
+                <option value="50" class="bg-panelHover">RAID 50 (Stripe of Parities)</option>
+                <option value="60" class="bg-panelHover">RAID 60 (Stripe of Dual Parities)</option>
+                <option value="z1" class="bg-panelHover">RAID-Z1 (ZFS)</option>
+                <option value="z2" class="bg-panelHover">RAID-Z2 (ZFS)</option>
+                <option value="z3" class="bg-panelHover">RAID-Z3 (ZFS)</option>
+              </select>
+              <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-textMuted">
+                <i data-lucide="chevrons-up-down" class="w-4 h-4"></i>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-textMuted mb-2">Number of Drives</label>
+            <div class="flex items-center glass-input rounded-xl bg-panel border-borderC overflow-hidden">
+              <button type="button" id="btnMinus"
+                class="px-4 py-3 text-textMuted hover:text-white hover:bg-panelHover transition-colors border-r border-borderC focus:outline-none">
+                <i data-lucide="minus" class="w-4 h-4"></i>
+              </button>
+              <input type="number" id="driveCount" min="2" max="64" step="1" value="4"
+                class="w-full text-center bg-transparent text-brandAccent font-bold font-mono text-sm ring-0 outline-none border-0 focus:ring-0" />
+              <button type="button" id="btnPlus"
+                class="px-4 py-3 text-textMuted hover:text-white hover:bg-panelHover transition-colors border-l border-borderC focus:outline-none">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-textMuted mb-2">Drive Size</label>
+            <div class="flex gap-2">
+              <input type="number" id="driveSize" min="0.1" step="0.1" value="4"
+                class="glass-input flex-1 block w-full rounded-xl px-4 py-3 text-textMain bg-panel border-borderC ring-0 outline-none focus:border-brandAccent/50 transition-colors text-sm text-center font-mono" />
+              <div class="relative w-24">
+                <select id="driveUnit"
+                  class="glass-input block w-full rounded-xl px-3 py-3 text-textMain bg-panel border-borderC ring-0 outline-none focus:border-brandAccent/50 transition-colors cursor-pointer appearance-none text-sm text-center">
+                  <option value="TB" class="bg-panelHover" selected>TB</option>
+                  <option value="GB" class="bg-panelHover">GB</option>
+                </select>
+                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2 text-textMuted">
+                  <i data-lucide="chevrons-up-down" class="w-3 h-3"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="errorMessage"
+            class="hidden text-red-400 text-xs font-medium bg-red-400/10 p-3 rounded-xl border border-red-400/20 flex gap-2 items-start mt-4">
+            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <span id="errorText"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-2 mt-2">
+        <div class="flex items-center gap-2 mb-3 text-textMuted">
+          <i data-lucide="book" class="w-4 h-4"></i>
+          <h4 class="text-xs font-bold uppercase tracking-widest">Theory &amp; Notes</h4>
+        </div>
+        <p id="theoryText" class="text-sm text-textMuted leading-relaxed"></p>
+      </div>
+    </div>
+
+    <!-- Right Column: DASHBOARD -->
+    <div class="lg:col-span-8 flex flex-col gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-panel border border-green-500/10 rounded-2xl p-6 relative overflow-hidden group hover:border-green-500/30 transition-colors">
+          <div class="flex items-center gap-3 mb-6 relative z-10">
+            <div class="w-8 h-8 rounded-full bg-green-500/10 flex items-center justify-center">
+              <i data-lucide="hard-drive" class="w-4 h-4 text-green-500"></i>
+            </div>
+            <span class="text-[11px] font-bold text-textMuted uppercase tracking-widest">Usable Capacity</span>
+          </div>
+          <div class="text-3xl font-black text-textMain font-mono tracking-tighter relative z-10 flex items-baseline gap-2">
+            <span id="usableVal">12.0</span> <span class="text-lg text-textFaint font-bold" id="usableUnit">TB</span>
+          </div>
+          <div class="absolute -bottom-8 -right-8 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity">
+            <i data-lucide="hard-drive" class="w-40 h-40"></i>
+          </div>
+        </div>
+
+        <div class="bg-panel border border-blue-500/10 rounded-2xl p-6 relative overflow-hidden group hover:border-blue-500/30 transition-colors">
+          <div class="flex items-center gap-3 mb-6 relative z-10">
+            <div class="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center">
+              <div class="w-3 h-3 rounded-full bg-blue-500"></div>
+            </div>
+            <span class="text-[11px] font-bold text-textMuted uppercase tracking-widest">Protection / Parity</span>
+          </div>
+          <div class="text-3xl font-black text-textMain font-mono tracking-tighter relative z-10 flex items-baseline gap-2">
+            <span id="parityVal">4.0</span> <span class="text-lg text-textFaint font-bold" id="parityUnit">TB</span>
+          </div>
+        </div>
+
+        <div class="bg-panel border border-orange-500/10 rounded-2xl p-6 relative overflow-hidden group hover:border-orange-500/30 transition-colors">
+          <div class="flex items-center gap-3 mb-6 relative z-10">
+            <div class="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center">
+              <i data-lucide="layers" class="w-4 h-4 text-orange-500"></i>
+            </div>
+            <span class="text-[11px] font-bold text-textMuted uppercase tracking-widest">Unused / Mirror</span>
+          </div>
+          <div class="text-3xl font-black text-textMain font-mono tracking-tighter relative z-10 flex items-baseline gap-2">
+            <span id="mirrorVal">0.0</span> <span class="text-lg text-textFaint font-bold" id="mirrorUnit">TB</span>
+          </div>
+        </div>
+
+        <div class="bg-panel border border-borderC rounded-2xl p-6 relative overflow-hidden group transition-colors">
+          <div class="flex items-center gap-3 mb-6 relative z-10">
+            <div class="w-8 h-8 rounded-full bg-panelHover flex items-center justify-center">
+              <i data-lucide="database" class="w-4 h-4 text-textMuted"></i>
+            </div>
+            <span class="text-[11px] font-bold text-textMuted uppercase tracking-widest">Total Raw</span>
+          </div>
+          <div class="text-3xl font-black text-textMain font-mono tracking-tighter relative z-10 flex items-baseline gap-2">
+            <span id="rawVal">16.0</span> <span class="text-lg text-textFaint font-bold" id="rawUnit">TB</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 h-full">
+        <div class="bg-panel border border-borderC rounded-2xl p-6 flex flex-col items-center justify-center min-h-[250px] relative">
+          <div id="donutChart" class="donut">
+            <div class="donut-inner">
+              <span class="text-[10px] text-textMuted font-semibold tracking-wider uppercase mb-1">Efficiency</span>
+              <span id="efficiencyVal" class="text-2xl font-black text-textMain tracking-tighter">75%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-panel border border-borderC rounded-2xl p-6 flex flex-col justify-center gap-6 text-sm">
+          <div>
+            <div class="flex items-center gap-2 mb-3 text-textMuted">
+              <i data-lucide="shield-alert" class="w-4 h-4"></i>
+              <h4 class="text-[11px] font-bold uppercase tracking-widest">Fault Tolerance</h4>
+            </div>
+            <div id="faultVal" class="text-xl font-bold text-green-500">1 drive</div>
+          </div>
+          <div class="h-px w-full bg-panelHover"></div>
+          <div class="space-y-4">
+            <div class="flex justify-between items-center">
+              <span class="text-textMuted text-xs">Read Speed:</span>
+              <span id="readSpeed" class="font-bold text-green-500">Good (Striped)</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-textMuted text-xs">Write Speed:</span>
+              <span id="writeSpeed" class="font-bold text-orange-500">Fair (Parity Calc)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const raidLevel = document.getElementById("raidLevel");
+    const driveCount = document.getElementById("driveCount");
+    const driveSize = document.getElementById("driveSize");
+    const driveUnit = document.getElementById("driveUnit");
+    const btnMinus = document.getElementById("btnMinus");
+    const btnPlus = document.getElementById("btnPlus");
+    const errorMsg = document.getElementById("errorMessage");
+    const errorText = document.getElementById("errorText");
+    const usableVal = document.getElementById("usableVal");
+    const parityVal = document.getElementById("parityVal");
+    const mirrorVal = document.getElementById("mirrorVal");
+    const rawVal = document.getElementById("rawVal");
+    const usableUnit = document.getElementById("usableUnit");
+    const parityUnit = document.getElementById("parityUnit");
+    const mirrorUnit = document.getElementById("mirrorUnit");
+    const rawUnit = document.getElementById("rawUnit");
+    const efficiencyVal = document.getElementById("efficiencyVal");
+    const donutChart = document.getElementById("donutChart");
+    const faultVal = document.getElementById("faultVal");
+    const readSpeed = document.getElementById("readSpeed");
+    const writeSpeed = document.getElementById("writeSpeed");
+    const theoryText = document.getElementById("theoryText");
+
+    btnMinus.addEventListener("click", () => {
+      let val = parseInt(driveCount.value) || 2;
+      if (val > 2) {
+        driveCount.value = val - 1;
+        calculateRaid();
+      }
+    });
+
+    btnPlus.addEventListener("click", () => {
+      let val = parseInt(driveCount.value) || 2;
+      driveCount.value = val + 1;
+      calculateRaid();
+    });
+
+    const colorGreen = "#22c55e";
+    const colorBlue = "#3b82f6";
+    const colorOrange = "#f97316";
+
+    function updateSpeeds(fText, fColor, rText, rColor, wText, wColor) {
+      faultVal.textContent = fText;
+      faultVal.className = `text-xl font-bold ${fColor}`;
+      readSpeed.textContent = rText;
+      readSpeed.className = `font-bold text-[13px] ${rColor}`;
+      writeSpeed.textContent = wText;
+      writeSpeed.className = `font-bold text-[13px] ${wColor}`;
+    }
+
+    function calculateRaid() {
+      const level = raidLevel.value;
+      const count = parseInt(driveCount.value) || 0;
+      const size = parseFloat(driveSize.value) || 0;
+      const unit = driveUnit.value;
+
+      let usable = 0;
+      let parity = 0;
+      let mirror = 0;
+      let raw = size * count;
+      let error = null;
+
+      usableUnit.textContent = unit;
+      parityUnit.textContent = unit;
+      mirrorUnit.textContent = unit;
+      rawUnit.textContent = unit;
+
+      let theo = "";
+
+      if (level === "0") {
+        if (count < 2) error = "RAID 0 requires at least 2 drives.";
+        usable = size * count;
+        theo = "Striping without parity or mirroring. Maximum performance and capacity, but zero fault tolerance. A single drive failure destroys all data.";
+        updateSpeeds("0 drives", "text-red-500", "Excellent (Striped)", "text-green-500", "Excellent (Striped)", "text-green-500");
+      } else if (level === "1") {
+        if (count < 2 || count % 2 !== 0) error = "RAID 1 requires an even number of drives (min 2).";
+        usable = size * (count / 2);
+        mirror = size * (count / 2);
+        theo = "Disk mirroring. Excellent read speed and high fault tolerance, but only 50% storage efficiency.";
+        updateSpeeds("1 drive per span", "text-green-500", "Excellent (Mirrored)", "text-green-500", "Good (Mirrored)", "text-green-500");
+      } else if (level === "5") {
+        if (count < 3) error = "RAID 5 requires at least 3 drives.";
+        usable = size * (count - 1);
+        parity = size * 1;
+        theo = "Striping with single distributed parity. Good read speed, balance of space/safety. Rebuilds are intensive.";
+        updateSpeeds("1 drive", "text-green-500", "Good (Striped)", "text-green-500", "Fair (Parity Calc)", "text-orange-500");
+      } else if (level === "6") {
+        if (count < 4) error = "RAID 6 requires at least 4 drives.";
+        usable = size * (count - 2);
+        parity = size * 2;
+        theo = "Striping with double distributed parity. High fault tolerance allowing two simultaneous drive failures. Write slower due to dual parity logic.";
+        updateSpeeds("2 drives", "text-green-500", "Good (Striped)", "text-green-500", "Slow (Dual Parity)", "text-red-500");
+      } else if (level === "10") {
+        if (count < 4 || count % 2 !== 0) error = "RAID 10 requires an even number of drives (min 4).";
+        usable = size * (count / 2);
+        mirror = size * (count / 2);
+        theo = "Stripe of mirrors. Combines the speed of RAID 0 with the redundancy of RAID 1. Excellent performance and rebuild times, but only 50% efficiency.";
+        updateSpeeds("1 drive / Mirror Span", "text-green-500", "Excellent (Stripe/Mirror)", "text-green-500", "Good (Striped)", "text-green-500");
+      } else if (level === "50") {
+        if (count < 6 || count % 3 !== 0) error = "RAID 50 requires at least 6 drives (in multiples of 3 for this basic calc).";
+        let spans = 2;
+        usable = size * (count - spans);
+        parity = size * spans;
+        theo = "Stripe across multiple RAID 5 sets. Better performance than RAID 5 alone, especially random writes, and faster rebuilds.";
+        updateSpeeds("1 drive per RAID 5 span", "text-green-500", "Excellent (Striped)", "text-green-500", "Good (Parity Calc)", "text-green-500");
+      } else if (level === "60") {
+        if (count < 8 || count % 4 !== 0) error = "RAID 60 requires at least 8 drives (in multiples of 4 for this basic calc).";
+        let spans = 2;
+        usable = size * (count - (2 * spans));
+        parity = size * (2 * spans);
+        theo = "Stripe across multiple RAID 6 sets. Extremely high fault tolerance with good read speeds.";
+        updateSpeeds("2 drives per RAID 6 span", "text-green-500", "Excellent (Striped)", "text-green-500", "Fair (Dual Parity Calc)", "text-orange-500");
+      } else if (level === "z1") {
+        if (count < 3) error = "RAID-Z1 requires at least 3 drives.";
+        usable = size * (count - 1);
+        parity = size * 1;
+        theo = "ZFS single parity. Similar to RAID 5 but avoids the 'write hole' defect using copy-on-write.";
+        updateSpeeds("1 drive", "text-green-500", "Good (Striped)", "text-green-500", "Fair (Parity Calc)", "text-orange-500");
+      } else if (level === "z2") {
+        if (count < 4) error = "RAID-Z2 requires at least 4 drives.";
+        usable = size * (count - 2);
+        parity = size * 2;
+        theo = "ZFS double parity. Similar to RAID 6, allows two drives to fail. Highly recommended for large mechanical drives.";
+        updateSpeeds("2 drives", "text-green-500", "Good (Striped)", "text-green-500", "Fair (Dual Parity Calc)", "text-orange-500");
+      } else if (level === "z3") {
+        if (count < 5) error = "RAID-Z3 requires at least 5 drives.";
+        usable = size * (count - 3);
+        parity = size * 3;
+        theo = "ZFS triple parity. Allows three simultaneous drive failures. Extreme fault tolerance for massive archival arrays.";
+        updateSpeeds("3 drives", "text-green-500", "Good (Striped)", "text-green-500", "Slow (Triple Parity Calc)", "text-red-500");
+      }
+
+      if (error || raw <= 0) {
+        errorMsg.classList.remove("hidden");
+        errorText.textContent = error || "Enter valid drive count and size.";
+        usableVal.textContent = "-";
+        parityVal.textContent = "-";
+        mirrorVal.textContent = "-";
+        rawVal.textContent = "-";
+        efficiencyVal.textContent = "0%";
+        donutChart.style.background = "#1a1e27";
+        theoryText.textContent = "";
+        return;
+      }
+
+      errorMsg.classList.add("hidden");
+      usableVal.textContent = usable.toFixed(1);
+      parityVal.textContent = parity.toFixed(1);
+      mirrorVal.textContent = mirror.toFixed(1);
+      rawVal.textContent = raw.toFixed(1);
+      theoryText.textContent = theo;
+
+      let percentageUsable = (usable / raw) * 100;
+      let percentageParity = (parity / raw) * 100;
+      efficiencyVal.textContent = `${Math.round(percentageUsable)}%`;
+
+      let usableDeg = (percentageUsable / 100) * 360;
+      let parityDeg = usableDeg + ((percentageParity / 100) * 360);
+      donutChart.style.background = `conic-gradient(${colorGreen} 0deg ${usableDeg}deg, ${colorBlue} ${usableDeg}deg ${parityDeg}deg, ${colorOrange} ${parityDeg}deg 360deg)`;
+    }
+
+    raidLevel.addEventListener("change", calculateRaid);
+    driveCount.addEventListener("input", calculateRaid);
+    driveSize.addEventListener("input", calculateRaid);
+    driveUnit.addEventListener("change", calculateRaid);
+
+    calculateRaid();
+  });
+</script>
+{% endblock %}

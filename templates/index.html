@@ -1,0 +1,641 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+  <div>
+    <h2 class="text-3xl font-bold text-textMain tracking-tight mb-2">MAC Port Tracer</h2>
+    <p class="text-textMuted">Locate devices across your network infrastructure in real-time.</p>
+  </div>
+  <button type="button" onclick="document.getElementById('inventoryModal').classList.remove('hidden')"
+    class="bg-panelHover hover:bg-slate-700 text-textMain font-medium px-4 py-2.5 rounded-lg flex items-center gap-2 transition-all border border-borderC hover:scale-[1.02] cursor-pointer shadow-lg shadow-black/20">
+    <i data-lucide="server-cog" class="w-5 h-5 text-brandAccent"></i> Manage Inventory
+  </button>
+</div>
+
+<div class="row mb-8">
+  <div class="col-md-12">
+    <div class="glass-panel rounded-2xl border border-borderC overflow-hidden shadow-2xl relative p-1">
+      <div class="absolute inset-0 bg-gradient-to-r from-brandAccent/10 to-transparent opacity-50"></div>
+      <form id="searchForm" class="relative z-10 p-6 md:p-8">
+        <div class="flex flex-col md:flex-row gap-4 items-end">
+          <div class="flex-1 w-full">
+            <label for="macInput" class="block text-sm font-medium text-textMuted mb-2 flex items-center gap-2">
+              <i data-lucide="crosshair" class="w-4 h-4 text-brandAccent"></i> Target MAC Address
+            </label>
+            <input type="text" id="macInput" required
+              class="glass-input block w-full rounded-xl px-4 py-3 text-textMain placeholder-gray-500 font-mono text-lg focus:ring-2 focus:ring-brandAccent focus:border-transparent transition-all"
+              placeholder="e.g. 00:11:22:33:44:55 / 0011.2233.4455">
+          </div>
+          <div class="w-full md:w-1/4">
+            <label for="groupSelect" class="block text-sm font-medium text-textMuted mb-2 flex items-center gap-2">
+              <i data-lucide="layers" class="w-4 h-4 text-brandAccent"></i> Target Zone
+            </label>
+            <select id="groupSelect"
+              class="glass-input block w-full rounded-xl px-4 py-3 text-textMain text-sm focus:ring-2 focus:ring-brandAccent appearance-none">
+              <option value="All" class="bg-surface">All Switches</option>
+              {% for z in zones %}
+              <option value="{{ z }}" class="bg-surface">{{ z }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" id="searchBtn"
+            class="w-full md:w-auto bg-brandAccent hover:brightness-110 text-white font-bold px-8 py-3 rounded-xl transition-all shadow-[0_0_20px_rgba(34,197,94,0.3)] flex items-center justify-center gap-2 h-[52px]">
+            <i data-lucide="target" id="btnIcon" class="w-5 h-5"></i>
+            <i data-lucide="loader-2" id="btnSpinner" class="w-5 h-5 animate-spin hidden"></i>
+            <span id="btnText">Trace Port</span>
+          </button>
+          <button type="button" id="stopBtn"
+            class="hidden w-full md:w-auto bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30 font-bold px-6 py-3 rounded-xl transition-all flex items-center justify-center gap-2 h-[52px]">
+            <i data-lucide="square" class="w-4 h-4 fill-current"></i> Stop
+          </button>
+        </div>
+        <div id="statusMessage" class="mt-4 text-sm font-medium h-5 transition-all text-center"></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div id="resultsCard" class="hidden transition-all duration-500 transform opacity-0 translate-y-4">
+  <div class="glass-panel border-t border-white/5 rounded-2xl overflow-hidden shadow-2xl">
+    <div
+      class="px-6 py-5 border-b border-borderC bg-panelHover flex flex-col md:flex-row justify-between items-center gap-4">
+      <h3 class="text-lg font-semibold text-textMain flex items-center gap-2">
+        <i data-lucide="map-pin" class="w-5 h-5 text-brandAccent"></i> Trace Results
+      </h3>
+      <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2 bg-panel px-3 py-1.5 rounded-lg border border-borderC">
+          <span class="text-textMuted text-xs uppercase tracking-wider font-semibold">Target</span>
+          <span id="scannedMac" class="text-brandAccent font-mono font-medium"></span>
+        </div>
+        <div class="flex items-center gap-2 bg-panel px-3 py-1.5 rounded-lg border border-borderC">
+          <span class="text-textMuted text-xs uppercase tracking-wider font-semibold">Vendor</span>
+          <span id="vendorName" class="text-textMain font-mono font-medium">Scanning...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Found Summary Highlight Panel -->
+    <div id="foundSummaryPanel"
+      class="hidden bg-green-500/10 border-b border-green-500/20 p-6 flex flex-col md:flex-row items-center justify-between gap-6 shadow-inner">
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center border border-green-500/30">
+          <i data-lucide="check-circle-2" class="w-6 h-6 text-green-400"></i>
+        </div>
+        <div>
+          <h4 class="text-green-400 font-bold text-lg">Target Located</h4>
+          <p class="text-textMuted text-sm mt-0.5">Device is active on
+            <strong id="summarySwitchName" class="text-textMain"></strong>
+            <span class="text-textFaint font-mono text-xs">(<span id="summarySwitchIp"></span>)</span>
+          </p>
+        </div>
+      </div>
+      <div class="bg-panel rounded-lg p-3 border border-borderC md:min-w-[300px]">
+        <div class="text-xs text-textFaint uppercase tracking-widest font-semibold mb-1">Port Details</div>
+        <div id="summaryPortOutput" class="text-green-300 font-mono text-sm whitespace-pre-wrap"></div>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-white/10">
+        <thead class="bg-panel">
+          <tr>
+            <th class="px-6 py-4 text-left text-xs font-semibold text-textMuted uppercase tracking-wider w-1/4">Switch Node</th>
+            <th class="px-6 py-4 text-left text-xs font-semibold text-textMuted uppercase tracking-wider w-1/5">Group</th>
+            <th class="px-6 py-4 text-left text-xs font-semibold text-textMuted uppercase tracking-wider w-1/6">ICMP Ping</th>
+            <th class="px-6 py-4 text-left text-xs font-semibold text-textMuted uppercase tracking-wider w-1/6">Scan Status</th>
+            <th class="px-6 py-4 text-left text-xs font-semibold text-textMuted uppercase tracking-wider">Port Detail / Output</th>
+          </tr>
+        </thead>
+        <tbody id="resultsTableBody" class="divide-y divide-white/5 bg-surface/40"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- Inventory Management Modal -->
+<div id="inventoryModal" class="hidden fixed inset-0 z-[90] overflow-y-auto">
+  <div class="fixed inset-0 bg-surface/80 backdrop-blur-sm transition-opacity"
+    onclick="document.getElementById('inventoryModal').classList.add('hidden')"></div>
+  <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+    <div
+      class="relative transform overflow-hidden rounded-2xl glass-panel border border-borderC text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-5xl"
+      onclick="event.stopPropagation()">
+      <!-- Modal Header -->
+      <div
+        class="px-6 py-5 border-b border-borderC flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-panelHover">
+        <div class="flex items-center gap-3">
+          <div class="p-2 glass-panel rounded-lg shadow-inner">
+            <i data-lucide="server" class="w-6 h-6 text-brandAccent"></i>
+          </div>
+          <div>
+            <h3 class="text-xl font-bold text-textMain tracking-tight">Switch Infrastructure</h3>
+            <p class="text-textMuted text-xs mt-0.5">Manage target devices for MAC address scanning ({{ switches|length }} devices).</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="document.getElementById('importYamlModal').classList.remove('hidden')"
+              class="bg-panelHover hover:bg-slate-700 text-textMain font-medium px-3 py-2 rounded-lg flex items-center gap-2 transition-all border border-borderC text-sm cursor-pointer shadow-lg shadow-black/20">
+              <i data-lucide="upload-cloud" class="w-4 h-4 text-brandAccent"></i> Import YAML
+            </button>
+            <button type="button" onclick="document.getElementById('addSwitchModal').classList.remove('hidden')"
+              class="bg-panelHover hover:bg-slate-700 text-textMain font-medium px-3 py-2 rounded-lg flex items-center gap-2 transition-all border border-borderC text-sm cursor-pointer shadow-lg shadow-black/20">
+              <i data-lucide="plus" class="w-4 h-4 text-brandAccent"></i> Add Device
+            </button>
+          </div>
+          <div class="w-px h-8 bg-panelHover mx-1 hidden sm:block"></div>
+          <button type="button" onclick="document.getElementById('inventoryModal').classList.add('hidden')"
+            class="text-textMuted hover:text-white transition-colors cursor-pointer p-2 rounded-lg hover:bg-panelHover absolute top-4 right-4 sm:static">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Body (Table) -->
+      <div class="p-6 bg-panel/30 space-y-4">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-textMuted absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input type="text" id="inventoryFilter" oninput="filterInventory()"
+            placeholder="Filter inventory by hostname, IP, or zone..."
+            class="glass-input w-full rounded-xl pl-10 pr-4 py-2 text-sm text-textMain placeholder-gray-500">
+        </div>
+        <div class="glass-panel rounded-2xl overflow-hidden shadow-2xl border border-borderC">
+          <div class="overflow-x-auto max-h-[55vh] overflow-y-auto scrollbar-thin">
+            <table class="min-w-full divide-y divide-white/10">
+              <thead class="bg-panel sticky top-0 z-10 backdrop-blur-md">
+                <tr>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-textMuted uppercase tracking-wider">Device / Hostname</th>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-textMuted uppercase tracking-wider">Zone / Group</th>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-textMuted uppercase tracking-wider">Authentication</th>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-textMuted uppercase tracking-wider">Platform</th>
+                  <th class="px-6 py-4 text-right text-xs font-semibold text-textMuted uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryTableBody" class="divide-y divide-white/5 bg-surface/40">
+                {% for sw in switches %}
+                <tr class="hover:bg-white/[0.02] transition-colors relative">
+                  <td class="px-6 py-5 whitespace-nowrap">
+                    <div class="flex items-center gap-3">
+                      <div class="w-8 h-8 rounded-lg bg-brandAccent/10 border border-brandAccent/20 flex items-center justify-center">
+                        <i data-lucide="server" class="w-4 h-4 text-brandAccent"></i>
+                      </div>
+                      <div>
+                        <div class="text-sm font-medium text-textMain">{{ sw.name }}</div>
+                        <div class="text-xs font-mono text-textFaint mt-0.5">{{ sw.ip }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-6 py-5 whitespace-nowrap">
+                    <span class="bg-panelHover border border-borderC px-2.5 py-1 rounded-md text-textMuted text-xs flex items-center gap-1.5 w-max">
+                      <i data-lucide="layers" class="w-3 h-3 text-blue-400"></i> {{ sw.group }}
+                    </span>
+                  </td>
+                  <td class="px-6 py-5 whitespace-nowrap">
+                    <div class="flex items-center gap-2">
+                      <i data-lucide="key" class="w-3.5 h-3.5 text-textFaint"></i>
+                      <span class="text-sm text-textMuted">{{ sw.username }}</span>
+                    </div>
+                  </td>
+                  <td class="px-6 py-5 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-panelHover/50 text-textMuted border border-borderC">
+                      <i data-lucide="terminal-square" class="w-3.5 h-3.5 text-textMuted"></i> {{ sw.device_type }}
+                    </span>
+                  </td>
+                  <td class="px-6 py-5 whitespace-nowrap text-right relative z-20">
+                    <button type="button"
+                      onclick="openEditModal('{{ sw.id }}', '{{ sw.name|e }}', '{{ sw.ip|e }}', '{{ sw.username|e }}', '{{ sw.device_type|e }}', '{{ sw.group|e }}')"
+                      class="text-brandAccent hover:text-green-400 p-2 hover:bg-green-400/10 rounded-lg transition-colors cursor-pointer mr-2"
+                      title="Edit switch">
+                      <i data-lucide="edit-3" class="w-4 h-4"></i>
+                    </button>
+                    <form action="/inventory/delete/{{ sw.id }}" method="POST" class="inline-block"
+                      onsubmit="return confirm('Remove {{ sw.name|e }} from inventory?');">
+                      <button type="submit"
+                        class="text-textFaint hover:text-red-400 p-2 hover:bg-red-400/10 rounded-lg transition-colors cursor-pointer"
+                        title="Delete switch">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="5" class="px-6 py-8 text-center text-textMuted text-sm">No switches in inventory. Click "Add Device" or "Import YAML".</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Import YAML Modal -->
+<div id="importYamlModal" class="hidden fixed inset-0 z-[100] overflow-y-auto">
+  <div class="fixed inset-0 bg-surface/80 backdrop-blur-sm transition-opacity"
+    onclick="document.getElementById('importYamlModal').classList.add('hidden')"></div>
+  <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+    <div
+      class="relative transform overflow-hidden rounded-2xl glass-panel border border-borderC text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-md"
+      onclick="event.stopPropagation()">
+      <div class="px-6 py-6 border-b border-borderC flex justify-between items-center bg-panelHover">
+        <h3 class="text-lg font-semibold text-textMain flex items-center gap-2">
+          <i data-lucide="file-json" class="w-5 h-5 text-brandAccent"></i> Import from YAML
+        </h3>
+        <button type="button" onclick="document.getElementById('importYamlModal').classList.add('hidden')"
+          class="text-textMuted hover:text-white transition-colors cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form action="/inventory/import" method="POST" enctype="multipart/form-data">
+        <div class="px-6 py-6 space-y-5">
+          <p class="text-sm text-textMuted">Upload a YAML file containing a list of devices. Expected fields:
+            <code class="bg-panel px-1 py-0.5 rounded text-blue-300">host</code>,
+            <code class="bg-panel px-1 py-0.5 rounded text-blue-300">name</code>,
+            <code class="bg-panel px-1 py-0.5 rounded text-blue-300">username</code>,
+            <code class="bg-panel px-1 py-0.5 rounded text-blue-300">password</code>, and optional
+            <code class="bg-panel px-1 py-0.5 rounded text-blue-300">device_type</code>,
+            <code class="bg-panel px-1 py-0.5 rounded text-blue-300">group</code>.
+          </p>
+          <div class="mt-4">
+            <label class="block text-sm font-medium text-textMuted mb-2">Select YAML File</label>
+            <input type="file" name="file" accept=".yaml,.yml" required
+              class="block w-full text-sm text-textMuted file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-brandAccent/10 file:text-brandAccent hover:file:bg-brandAccent/20 file:cursor-pointer file:transition-colors bg-panelHover rounded-xl border border-borderC p-1.5 focus:outline-none focus:border-brandAccent cursor-pointer">
+          </div>
+        </div>
+        <div class="px-6 py-4 bg-panelHover border-t border-borderC flex justify-end gap-3">
+          <button type="button" onclick="document.getElementById('importYamlModal').classList.add('hidden')"
+            class="px-4 py-2 text-sm font-medium text-textMuted hover:text-white transition-colors cursor-pointer">Cancel</button>
+          <button type="submit"
+            class="bg-brandAccent hover:brightness-110 text-white font-semibold px-5 py-2 rounded-lg transition-transform hover:scale-[1.02] shadow-[0_0_10px_rgba(34,197,94,0.3)] flex items-center gap-2 cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4"></i> Import
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Add Modal -->
+<div id="addSwitchModal" class="hidden fixed inset-0 z-[100] overflow-y-auto">
+  <div class="fixed inset-0 bg-surface/80 backdrop-blur-sm transition-opacity"
+    onclick="document.getElementById('addSwitchModal').classList.add('hidden')"></div>
+  <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+    <div
+      class="relative transform overflow-hidden rounded-2xl glass-panel border border-borderC text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-md"
+      onclick="event.stopPropagation()">
+      <div class="px-6 py-6 border-b border-borderC flex justify-between items-center bg-panelHover">
+        <h3 class="text-lg font-semibold text-textMain flex items-center gap-2">
+          <i data-lucide="server-cog" class="w-5 h-5 text-brandAccent"></i> Add New Device
+        </h3>
+        <button type="button" onclick="document.getElementById('addSwitchModal').classList.add('hidden')"
+          class="text-textMuted hover:text-white transition-colors cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form action="/inventory/add" method="POST">
+        <div class="px-6 py-6 space-y-5">
+          <div>
+            <label for="name" class="block text-sm font-medium text-textMuted mb-1.5">Hostname / Label</label>
+            <input type="text" name="name" id="name" required
+              class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm" placeholder="e.g. Core-SW-01">
+          </div>
+          <div>
+            <label for="ip" class="block text-sm font-medium text-textMuted mb-1.5">Management IP</label>
+            <input type="text" name="ip" id="ip" required
+              class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm font-mono" placeholder="10.0.0.1">
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="username" class="block text-sm font-medium text-textMuted mb-1.5">SSH Username</label>
+              <input type="text" name="username" id="username" required
+                class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm">
+            </div>
+            <div>
+              <label for="password" class="block text-sm font-medium text-textMuted mb-1.5">SSH Password</label>
+              <input type="password" name="password" id="password" required
+                class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="device_type" class="block text-sm font-medium text-textMuted mb-1.5">Platform</label>
+              <select id="device_type" name="device_type"
+                class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm appearance-none">
+                <option value="cisco_ios" class="bg-panelHover text-textMain">Cisco IOS</option>
+                <option value="hp_comware" class="bg-panelHover text-textMain">H3C (Comware)</option>
+                <option value="cisco_nxos" class="bg-panelHover text-textMain">Cisco NX-OS</option>
+                <option value="arista_eos" class="bg-panelHover text-textMain">Arista EOS</option>
+                <option value="juniper_junos" class="bg-panelHover text-textMain">Juniper Junos</option>
+              </select>
+            </div>
+            <div>
+              <label for="group" class="block text-sm font-medium text-textMuted mb-1.5">Zone / Group</label>
+              <input type="text" id="group" name="group" list="groupList"
+                class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm outline-none"
+                placeholder="e.g. Core, Datacenter" required>
+              <datalist id="groupList">
+                {% for z in zones %}
+                <option value="{{ z }}"></option>
+                {% endfor %}
+              </datalist>
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-4 bg-panelHover border-t border-borderC flex justify-end gap-3">
+          <button type="button" onclick="document.getElementById('addSwitchModal').classList.add('hidden')"
+            class="px-4 py-2 text-sm font-medium text-textMuted hover:text-white transition-colors cursor-pointer">Cancel</button>
+          <button type="submit"
+            class="bg-brandAccent hover:brightness-110 text-white font-semibold px-5 py-2 rounded-lg transition-transform hover:scale-[1.02] shadow-[0_0_10px_rgba(34,197,94,0.3)] flex items-center gap-2 cursor-pointer">
+            <i data-lucide="save" class="w-4 h-4"></i> Save Device
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div id="editSwitchModal" class="hidden fixed inset-0 z-[100] overflow-y-auto">
+  <div class="fixed inset-0 bg-surface/80 backdrop-blur-sm transition-opacity"
+    onclick="document.getElementById('editSwitchModal').classList.add('hidden')"></div>
+  <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+    <div
+      class="relative transform overflow-hidden rounded-2xl glass-panel border border-borderC text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-md"
+      onclick="event.stopPropagation()">
+      <div class="px-6 py-6 border-b border-borderC flex justify-between items-center bg-panelHover">
+        <h3 class="text-lg font-semibold text-textMain flex items-center gap-2">
+          <i data-lucide="edit-3" class="w-5 h-5 text-brandAccent"></i> Edit Device
+        </h3>
+        <button type="button" onclick="document.getElementById('editSwitchModal').classList.add('hidden')"
+          class="text-textMuted hover:text-white transition-colors cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="editForm" method="POST">
+        <div class="px-6 py-6 space-y-5">
+          <div>
+            <label for="edit_name" class="block text-sm font-medium text-textMuted mb-1.5">Hostname / Label</label>
+            <input type="text" name="name" id="edit_name" required
+              class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm">
+          </div>
+          <div>
+            <label for="edit_ip" class="block text-sm font-medium text-textMuted mb-1.5">Management IP</label>
+            <input type="text" name="ip" id="edit_ip" required
+              class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm font-mono">
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="edit_username" class="block text-sm font-medium text-textMuted mb-1.5">SSH Username</label>
+              <input type="text" name="username" id="edit_username" required
+                class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm">
+            </div>
+            <div>
+              <label for="edit_password" class="block text-sm font-medium text-textMuted mb-1.5">SSH Password</label>
+              <input type="password" name="password" id="edit_password"
+                class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm" placeholder="(Leave blank to keep)">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="edit_device_type" class="block text-sm font-medium text-textMuted mb-1.5">Platform</label>
+              <select id="edit_device_type" name="device_type"
+                class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm appearance-none">
+                <option value="cisco_ios" class="bg-panelHover text-textMain">Cisco IOS</option>
+                <option value="hp_comware" class="bg-panelHover text-textMain">H3C (Comware)</option>
+                <option value="cisco_nxos" class="bg-panelHover text-textMain">Cisco NX-OS</option>
+                <option value="arista_eos" class="bg-panelHover text-textMain">Arista EOS</option>
+                <option value="juniper_junos" class="bg-panelHover text-textMain">Juniper Junos</option>
+              </select>
+            </div>
+            <div>
+              <label for="edit_group" class="block text-sm font-medium text-textMuted mb-1.5">Zone / Group</label>
+              <input type="text" id="edit_group" name="group" list="groupList"
+                class="glass-input block w-full rounded-lg px-4 py-2.5 text-sm outline-none"
+                placeholder="e.g. Core, Datacenter" required>
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-4 bg-panelHover border-t border-borderC flex justify-end gap-3">
+          <button type="button" onclick="document.getElementById('editSwitchModal').classList.add('hidden')"
+            class="px-4 py-2 text-sm font-medium text-textMuted hover:text-white transition-colors cursor-pointer">Cancel</button>
+          <button type="submit"
+            class="bg-brandAccent hover:brightness-110 text-white font-semibold px-5 py-2 rounded-lg transition-transform hover:scale-[1.02] shadow-[0_0_10px_rgba(34,197,94,0.3)] flex items-center gap-2 cursor-pointer">
+            <i data-lucide="save" class="w-4 h-4"></i> Update Device
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let currentEventSource = null;
+
+  document.getElementById('searchForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const mac = document.getElementById('macInput').value;
+    const group = document.getElementById('groupSelect').value;
+
+    const searchBtn = document.getElementById('searchBtn');
+    const btnText = document.getElementById('btnText');
+    const btnIcon = document.getElementById('btnIcon');
+    const btnSpinner = document.getElementById('btnSpinner');
+    const resultsCard = document.getElementById('resultsCard');
+    const tbody = document.getElementById('resultsTableBody');
+    const statusMessage = document.getElementById('statusMessage');
+    const scannedMac = document.getElementById('scannedMac');
+    const stopBtn = document.getElementById('stopBtn');
+    const foundSummaryPanel = document.getElementById('foundSummaryPanel');
+
+    if (currentEventSource) {
+      currentEventSource.close();
+    }
+
+    searchBtn.disabled = true;
+    searchBtn.classList.add('hidden');
+    stopBtn.classList.remove('hidden');
+    btnText.textContent = 'Scanning';
+    btnIcon.classList.add('hidden');
+    btnSpinner.classList.remove('hidden');
+    resultsCard.classList.add('hidden', 'opacity-0', 'translate-y-4');
+    foundSummaryPanel.classList.add('hidden');
+    tbody.innerHTML = '';
+    statusMessage.innerHTML = '<span class="text-brandAccent flex items-center justify-center gap-2"><i data-lucide="activity" class="w-4 h-4 animate-pulse"></i> Initializing network scan...</span>';
+    lucide.createIcons();
+
+    stopBtn.onclick = function () {
+      closeConnection();
+      statusMessage.innerHTML = '<span class="text-amber-400 flex items-center justify-center gap-2"><i data-lucide="alert-octagon" class="w-4 h-4"></i> Scan aborted by user.</span>';
+      lucide.createIcons();
+    };
+
+    currentEventSource = new EventSource(`/stream_search?mac=${encodeURIComponent(mac)}&group=${encodeURIComponent(group)}`);
+    let switchesCount = 0;
+    let completedScans = 0;
+
+    currentEventSource.onerror = function (err) {
+      console.error("EventSource failed:", err);
+      closeConnection();
+      statusMessage.innerHTML = '<span class="text-red-400 flex items-center justify-center gap-2"><i data-lucide="alert-octagon" class="w-4 h-4"></i> Streaming Error - connection lost.</span>';
+      lucide.createIcons();
+    };
+
+    currentEventSource.onmessage = function (event) {
+      const payload = JSON.parse(event.data);
+
+      if (payload.error) {
+        closeConnection();
+        statusMessage.innerHTML = `<span class="text-red-400 flex items-center justify-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4"></i> ${payload.error}</span>`;
+        lucide.createIcons();
+        return;
+      }
+
+      if (payload.type === 'init') {
+        switchesCount = payload.total;
+        scannedMac.textContent = payload.mac;
+        document.getElementById('vendorName').textContent = payload.vendor || "Unknown";
+
+        resultsCard.classList.remove('hidden');
+        void resultsCard.offsetWidth;
+        resultsCard.classList.remove('opacity-0', 'translate-y-4');
+
+        if (switchesCount === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-textFaint font-medium">No switches found in selected zone.</td></tr>';
+          closeConnection();
+          return;
+        }
+
+        statusMessage.innerHTML = `<span class="text-brandAccent flex items-center justify-center gap-2"><i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Scanning 0/${switchesCount} switches...</span>`;
+
+        payload.switches.forEach(sw => {
+          const tr = document.createElement('tr');
+          tr.id = `switch-row-${sw.id}`;
+          tr.className = 'hover:bg-white/[0.02] transition-colors relative';
+          tr.innerHTML = `
+            <td class="px-6 py-4 whitespace-nowrap font-medium text-textMain flex flex-col gap-1">
+              <div class="flex items-center gap-2">
+                <div id="dot-${sw.id}" class="w-2 h-2 rounded-full bg-brandAccent animate-pulse shadow-[0_0_8px_#22c55e]"></div>
+                ${sw.name}
+              </div>
+              <span class="text-[10px] text-textFaint font-mono pl-4">${sw.ip}</span>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-xs text-textMuted">
+              <span class="bg-panelHover border border-borderC px-2 py-1 rounded text-textMuted flex items-center gap-1 w-max">
+                <i data-lucide="folder-tree" class="w-3 h-3"></i> ${sw.group || 'Default'}
+              </span>
+            </td>
+            <td id="ping-${sw.id}" class="px-6 py-4 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1 text-xs text-textFaint"><i data-lucide="loader" class="w-3 h-3 animate-spin"></i> Pinging...</span>
+            </td>
+            <td id="status-${sw.id}" class="px-6 py-4 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-brandAccent/10 text-brandAccent border border-brandAccent/20">
+                <i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i> Scanning...
+              </span>
+            </td>
+            <td id="log-${sw.id}" class="px-6 py-4 text-xs font-mono text-textFaint">
+              <div class="max-h-24 overflow-y-auto bg-panel p-2 rounded border border-borderC scrollbar-thin text-brandAccent">
+                <span class="animate-pulse">Connecting to device...</span>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+        lucide.createIcons();
+      } else if (payload.type === 'result') {
+        const item = payload.data;
+        const tr = document.getElementById(`switch-row-${item.id}`);
+        if (!tr) return;
+
+        const dot = document.getElementById(`dot-${item.id}`);
+        const pingCell = document.getElementById(`ping-${item.id}`);
+        const statusCell = document.getElementById(`status-${item.id}`);
+        const logCell = document.getElementById(`log-${item.id}`);
+
+        completedScans++;
+        statusMessage.innerHTML = `<span class="text-brandAccent flex items-center justify-center gap-2"><i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Scanning ${completedScans}/${switchesCount} switches...</span>`;
+        dot.classList.remove('bg-brandAccent', 'animate-pulse', 'shadow-[0_0_8px_#22c55e]');
+
+        if (item.ping === 'Online') {
+          pingCell.innerHTML = '<span class="inline-flex items-center gap-1 text-xs text-green-400"><i data-lucide="activity" class="w-3 h-3"></i> OK (&lt;1ms)</span>';
+        } else if (item.ping === 'Offline') {
+          pingCell.innerHTML = '<span class="inline-flex items-center gap-1 text-xs text-red-500 font-semibold"><i data-lucide="wifi-off" class="w-3 h-3"></i> Timeout</span>';
+        }
+
+        let statusBadge = '';
+        if (item.status === 'Found') {
+          dot.classList.add('bg-brandAccent', 'shadow-[0_0_8px_#22c55e]');
+          tr.classList.add('bg-green-500/5');
+          statusBadge = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-500/10 text-green-400 border border-green-500/20 shadow-[0_0_10px_rgba(34,197,94,0.2)]"><i data-lucide="check" class="w-3 h-3"></i> Found</span>';
+
+          document.getElementById('summarySwitchName').textContent = item.switch;
+          document.getElementById('summarySwitchIp').textContent = item.ip;
+          document.getElementById('summaryPortOutput').textContent = item.output;
+          document.getElementById('foundSummaryPanel').classList.remove('hidden');
+        } else if (item.status === 'Error') {
+          dot.classList.add('bg-red-500', 'shadow-[0_0_8px_#ef4444]');
+          statusBadge = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-400 border border-red-500/20"><i data-lucide="x" class="w-3 h-3"></i> Error</span>';
+        } else {
+          dot.classList.add('bg-slate-500');
+          statusBadge = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-500/10 text-slate-400 border border-slate-500/20"><i data-lucide="minus" class="w-3 h-3"></i> Missing</span>';
+        }
+
+        statusCell.innerHTML = statusBadge;
+        logCell.innerHTML = `
+          <div class="max-h-24 overflow-y-auto bg-panel p-2 rounded border border-borderC scrollbar-thin ${item.status === 'Found' ? 'text-green-300' : 'text-textMuted'}">
+            ${item.output || '—'}
+          </div>
+        `;
+        lucide.createIcons();
+      } else if (payload.type === 'done') {
+        closeConnection();
+        statusMessage.innerHTML = '<span class="text-brandAccent flex items-center justify-center gap-2"><i data-lucide="check-circle" class="w-4 h-4 shadow-[0_0_10px_rgba(34,197,94,0.4)] rounded-full"></i> Scan complete</span>';
+        lucide.createIcons();
+      }
+    };
+
+    function closeConnection() {
+      if (currentEventSource) {
+        currentEventSource.close();
+        currentEventSource = null;
+      }
+      searchBtn.disabled = false;
+      searchBtn.classList.remove('hidden');
+      stopBtn.classList.add('hidden');
+      btnText.textContent = 'Trace Port';
+      btnIcon.classList.remove('hidden');
+      btnSpinner.classList.add('hidden');
+    }
+  });
+
+  function openEditModal(id, name, ip, username, deviceType, group) {
+    const modal = document.getElementById('editSwitchModal');
+    const form = document.getElementById('editForm');
+    form.action = `/inventory/edit/${id}`;
+    document.getElementById('edit_name').value = name;
+    document.getElementById('edit_ip').value = ip;
+    document.getElementById('edit_username').value = username;
+    document.getElementById('edit_device_type').value = deviceType;
+    document.getElementById('edit_group').value = group || 'Default';
+    document.getElementById('edit_password').value = '';
+    modal.classList.remove('hidden');
+  }
+
+  function filterInventory() {
+    const input = document.getElementById('inventoryFilter').value.toLowerCase();
+    const tbody = document.getElementById('inventoryTableBody');
+    const rows = tbody.getElementsByTagName('tr');
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].cells.length <= 1) continue;
+      const textValue = rows[i].textContent || rows[i].innerText;
+      rows[i].style.display = textValue.toLowerCase().indexOf(input) > -1 ? "" : "none";
+    }
+  }
+</script>
+{% endblock %}

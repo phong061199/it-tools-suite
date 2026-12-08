@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between border-b border-borderC pb-4">
+  <div class="flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl bg-brandAccent/10 flex items-center justify-center border border-brandAccent/20">
+      <i data-lucide="file-text" class="w-5 h-5 text-brandAccent"></i>
+    </div>
+    <h2 class="text-xl font-bold text-textMain tracking-tight">PDF Tools</h2>
+  </div>
+</div>
+
+<div class="w-full max-w-5xl">
+  <div class="flex flex-col md:flex-row shadow-2xl rounded-2xl overflow-hidden ring-1 ring-borderC min-h-[450px]">
+    <!-- Left Panel: Controls -->
+    <div class="w-full md:w-5/12 bg-surface p-6 md:p-8 flex flex-col gap-8 relative z-10 border-r border-borderC">
+      <div class="flex justify-center">
+        <div class="bg-panel p-1 rounded-xl inline-flex border border-borderC">
+          <button id="modeProtect"
+            class="px-6 py-2 rounded-lg text-sm font-semibold text-textMain bg-blue-500 shadow-md transition-all">Protect</button>
+          <button id="modeCompress"
+            class="px-6 py-2 rounded-lg text-sm font-semibold text-textMuted hover:text-white transition-all">Compress</button>
+        </div>
+      </div>
+
+      <!-- Protect Form -->
+      <div id="formProtect" class="flex-1 flex flex-col gap-5">
+        <div>
+          <label class="block text-[11px] font-bold text-textMuted uppercase tracking-widest mb-2">Password to Encrypt PDF</label>
+          <input type="password" id="pdfPassword" placeholder="Enter secure password"
+            class="w-full rounded-xl bg-panel border border-borderC px-4 py-3 text-textMain placeholder-gray-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all text-sm" />
+        </div>
+        <div class="flex-1 flex flex-col">
+          <button id="btnProtect"
+            class="mt-auto w-full py-3.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold tracking-wide shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none flex justify-center items-center gap-2">
+            <i data-lucide="lock" class="w-4 h-4"></i> Lock PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Compress Form -->
+      <div id="formCompress" class="flex-1 flex flex-col gap-5 hidden">
+        <div class="text-sm text-textMuted bg-panel p-4 rounded-xl border border-borderC">
+          This operation utilizes lossless compression on the internal structure of the PDF file. It may reduce the size of the PDF depending on its contents.
+        </div>
+        <div class="flex-1 flex flex-col">
+          <button id="btnCompress"
+            class="mt-auto w-full py-3.5 rounded-xl bg-brandAccent hover:bg-green-600 text-white font-bold tracking-wide shadow-lg shadow-green-500/20 transition-all active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none flex justify-center items-center gap-2">
+            <i data-lucide="minimize-2" class="w-4 h-4"></i> Compress PDF
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Panel: Dropzone -->
+    <div class="w-full md:w-7/12 bg-panelHover p-8 md:p-12 flex flex-col relative group">
+      <div id="dropzone"
+        class="flex-1 border-2 border-dashed border-borderC rounded-2xl flex flex-col items-center justify-center gap-4 transition-colors group-hover:bg-panel/50 cursor-pointer overflow-hidden relative">
+        <input type="file" id="pdfFile" accept="application/pdf"
+          class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+
+        <div id="uploadPlaceholder" class="flex flex-col items-center gap-4 pointer-events-none">
+          <div class="w-20 h-20 rounded-full bg-panel flex flex-col shadow-inner items-center text-borderC justify-center">
+            <i data-lucide="upload-cloud" class="w-8 h-8 text-blue-400"></i>
+          </div>
+          <div class="text-center">
+            <p class="text-textMain font-semibold">Drop PDF here or click to browse</p>
+            <p class="text-textMuted text-xs mt-1">Maximum file size: 50MB</p>
+          </div>
+        </div>
+
+        <div id="fileSelected" class="hidden flex flex-col items-center gap-3 z-20 pointer-events-none">
+          <div class="w-16 h-16 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center border border-blue-500/30">
+            <i data-lucide="file" class="w-8 h-8"></i>
+          </div>
+          <div class="text-center">
+            <p id="fileName" class="text-textMain font-mono text-sm max-w-[250px] truncate block px-4 py-1 bg-panel border-borderC border rounded"></p>
+            <p id="fileSize" class="text-textMuted text-xs mt-2"></p>
+          </div>
+        </div>
+
+        <div id="processingState"
+          class="hidden absolute inset-0 bg-panelHover/90 backdrop-blur z-30 flex flex-col items-center justify-center gap-4">
+          <i data-lucide="loader" class="w-8 h-8 text-blue-500 animate-spin"></i>
+          <p class="text-textMain font-bold text-sm tracking-widest uppercase animate-pulse">Processing...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const modeProtectBtn = document.getElementById('modeProtect');
+    const modeCompressBtn = document.getElementById('modeCompress');
+    const formProtect = document.getElementById('formProtect');
+    const formCompress = document.getElementById('formCompress');
+
+    const fileInput = document.getElementById('pdfFile');
+    const uploadPlaceholder = document.getElementById('uploadPlaceholder');
+    const fileSelected = document.getElementById('fileSelected');
+    const fileNameDisplay = document.getElementById('fileName');
+    const fileSizeDisplay = document.getElementById('fileSize');
+    const dropzone = document.getElementById('dropzone');
+    const processingState = document.getElementById('processingState');
+
+    const btnProtect = document.getElementById('btnProtect');
+    const btnCompress = document.getElementById('btnCompress');
+    const pdfPassword = document.getElementById('pdfPassword');
+
+    let currentMode = 'protect';
+    let selectedFile = null;
+
+    const switchMode = (mode) => {
+      currentMode = mode;
+      if (mode === 'protect') {
+        modeProtectBtn.className = "px-6 py-2 rounded-lg text-sm font-semibold text-textMain bg-blue-500 shadow-md transition-all";
+        modeCompressBtn.className = "px-6 py-2 rounded-lg text-sm font-semibold text-textMuted hover:text-white transition-all";
+        formProtect.classList.remove('hidden');
+        formCompress.classList.add('hidden');
+      } else {
+        modeCompressBtn.className = "px-6 py-2 rounded-lg text-sm font-semibold text-textMain bg-blue-500 shadow-md transition-all";
+        modeProtectBtn.className = "px-6 py-2 rounded-lg text-sm font-semibold text-textMuted hover:text-white transition-all";
+        formCompress.classList.remove('hidden');
+        formProtect.classList.add('hidden');
+      }
+    };
+
+    modeProtectBtn.addEventListener('click', () => switchMode('protect'));
+    modeCompressBtn.addEventListener('click', () => switchMode('compress'));
+
+    dropzone.addEventListener('dragover', () => dropzone.classList.add('bg-panel/70', 'border-blue-500/50'));
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('bg-panel/70', 'border-blue-500/50'));
+    dropzone.addEventListener('drop', () => dropzone.classList.remove('bg-panel/70', 'border-blue-500/50'));
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        selectedFile = e.target.files[0];
+        if (selectedFile.type !== 'application/pdf' && !selectedFile.name.toLowerCase().endsWith('.pdf')) {
+          alert("Please select a valid PDF document.");
+          fileInput.value = "";
+          selectedFile = null;
+          return;
+        }
+        uploadPlaceholder.classList.add('hidden');
+        fileSelected.classList.remove('hidden');
+        fileNameDisplay.textContent = selectedFile.name;
+        const sizeMB = (selectedFile.size / (1024 * 1024)).toFixed(2);
+        fileSizeDisplay.textContent = `${sizeMB} MB`;
+      }
+    });
+
+    const handleSubmission = async (endpoint, formData) => {
+      if (!selectedFile) {
+        alert("Please select a PDF file first.");
+        return;
+      }
+      processingState.classList.remove('hidden');
+      try {
+        const response = await fetch(endpoint, { method: 'POST', body: formData });
+        if (response.ok) {
+          const blob = await response.blob();
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          const prefix = currentMode === 'protect' ? 'protected_' : 'compressed_';
+          a.download = prefix + selectedFile.name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.URL.revokeObjectURL(url);
+        } else {
+          const errData = await response.json();
+          alert(`Error: ${errData.error || 'Failed to process PDF'}`);
+        }
+      } catch (err) {
+        alert(`Exception: ${err.message}`);
+      } finally {
+        processingState.classList.add('hidden');
+      }
+    };
+
+    btnProtect.addEventListener('click', () => {
+      const password = pdfPassword.value;
+      if (!password) {
+        alert("Please enter a password to encrypt the PDF.");
+        pdfPassword.focus();
+        return;
+      }
+      const fd = new FormData();
+      fd.append('file', selectedFile);
+      fd.append('password', password);
+      handleSubmission('/api/pdf/encrypt', fd);
+    });
+
+    btnCompress.addEventListener('click', () => {
+      const fd = new FormData();
+      fd.append('file', selectedFile);
+      handleSubmission('/api/pdf/compress', fd);
+    });
+  });
+</script>
+{% endblock %}
